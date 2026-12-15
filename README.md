@@ -4,7 +4,9 @@ Game ideas, built into something playable. Each experiment starts from a prompt 
 
 ## Look at it
 
-Open `index.html` in a browser. It works straight from disk; no server or build step is needed. To serve it instead (for example, to reach it from a phone on the same network):
+Live at <https://asonawalla.github.io/game-lab/>. GitHub Pages serves the `main` branch, so every push there is published.
+
+Locally, open `index.html` in a browser. It works straight from disk; no server or build step is needed. To serve it instead (for example, to reach it from a phone on the same network):
 
 ```sh
 python3 -m http.server 8000
