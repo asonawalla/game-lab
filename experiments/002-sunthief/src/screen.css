@@ -1,0 +1,3 @@
+body {background:#0c0917}
+#frame {display:grid;place-items:center;min-height:100vh;min-height:100dvh}
+#game {width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh)}

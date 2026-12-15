@@ -1,0 +1,35 @@
+{
+  "id": "002-sunthief",
+  "title": "Sunthief",
+  "tagline": "A black cat stole the last spark of daylight. The dragon wants it back.",
+  "date": "2026-12-14",
+  "model": { "name": "GPT-6.3-Astra", "id": "gpt-6.3-astra" },
+  "reasoning_effort": "persistent",
+  "harness": "Codex, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I feel like video games love a good escape sequence.  Please make me one that showcases the best of your creativity and capabilities.  All choices and creative freedom is your own.",
+      "minutes": 58
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "A black cat in a red scarf faces a blue dragon on a rooftop at sunset. The title Sunthief streaks across the sky.",
+  "controls": [
+    { "input": "Keyboard", "how": "Enter starts the run. Space jumps. X dashes through red seals or across wide gaps. In flight, hold Space to climb and release to dive. Esc pauses, M toggles sound and F goes full screen where supported." },
+    { "input": "Touch", "how": "Tap Play, then use your left thumb to jump and your right to dash. Hold the jump pad to climb in flight. Release it to dive." }
+  ],
+  "built": [
+    "The cat runs on its own. Follow the trail of light across tiled roofs and swaying lanterns, take flight through a chain of rings, then land on the back of the dragon chasing you. A clean run takes about 82 seconds. There are 115 sparks to bring home.",
+    "The game draws its pixel art on a canvas and plays an original score with Web Audio. The whole chase fits in one offline HTML file. A separate 92-second film follows a perfect run with its own camera moves and no controls on screen."
+  ],
+  "checked": [
+    "A scripted keyboard run in Chrome reached Daybreak with all 115 sparks. The game made no external requests and reported no page errors.",
+    "The simulation recovered from deliberately missed jumps, rings, seals and spikes in all 37 checkpoint tests.",
+    "Simulated touch input covered jumping, dashing, pausing, restarting and changing orientation. The gallery was checked on desktop and at phone width."
+  ],
+  "unchecked": [
+    "Difficulty and timing were tested with scripted inputs. No human playtest was recorded.",
+    "Touch was emulated in Chrome. The game was not tested on physical phones or in Safari."
+  ]
+}

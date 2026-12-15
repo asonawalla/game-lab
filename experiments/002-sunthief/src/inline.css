@@ -1,0 +1,2 @@
+:root { color:var(--foreground); font-family:var(--font-sans) }
+#game { border-radius:var(--radius,12px) }

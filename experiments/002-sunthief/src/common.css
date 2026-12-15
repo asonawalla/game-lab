@@ -1,0 +1,10 @@
+* { box-sizing:border-box }
+body { margin:0; overflow:hidden }
+#game { position:relative; width:100%; aspect-ratio:16/9; isolation:isolate; user-select:none; -webkit-user-select:none; touch-action:none; -webkit-tap-highlight-color:transparent; overflow:hidden }
+canvas { width:100%; height:100%; display:block; outline:0; image-rendering:pixelated; image-rendering:crisp-edges }
+button { display:block; position:absolute; padding:0; margin:0; appearance:none; border:none; background:transparent; cursor:pointer; touch-action:none; outline:none }
+button[hidden] {display:none}
+button:focus-visible { outline:2px solid #ffefb0; outline-offset:-2px }
+#status {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+#frame:fullscreen { display:grid; place-items:center; background:#0c0917; width:100%; height:100%; container-type:size; border-radius:0 }
+#frame:fullscreen #game { width:min(100cqw,177.77778cqh); border-radius:0 }
