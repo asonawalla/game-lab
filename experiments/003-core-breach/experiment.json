@@ -1,0 +1,32 @@
+{
+  "id": "003-core-breach",
+  "title": "Core Breach",
+  "tagline": "Steal the quantum core. You have 80 seconds to get back to the elevator, and every guard knows where you are.",
+  "date": "2026-12-14",
+  "model": { "name": "Qwen3.8-Flash-Next", "id": "cassini-tf/Qwen3.8-Flash-Next" },
+  "reasoning_effort": "low",
+  "harness": "Oh My Pi, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I feel like video games love a good escape sequence.  Please make me one that showcases the best of your creativity and capabilities.  All choices and creative freedom is your own.",
+      "minutes": 29
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "Red cones mark the guards’ fields of view. The countdown shows 24 seconds left to reach the elevator.",
+  "controls": [
+    { "input": "Keyboard", "how": "Press Enter to start or retry. Move with WASD or the arrow keys, hold Shift to sprint and press Space while moving to dash. P or Esc pauses. R restarts." },
+    { "input": "Sound", "how": "Mute the browser tab to silence the game. The M key can fail after audio starts." }
+  ],
+  "built": [
+    "Slip past patrols on the way to the vault. Once you take the core, all ten guards give chase. Watch for falling debris on the way back. Rubble slows you down, and your suit can take only three hits.",
+    "The game generates the facility and its soundtrack in a single HTML file. Add ?seed=123 to the game URL to replay the same layout."
+  ],
+  "checked": [
+    "During the original build, scripted Chromium checks covered movement, sprinting, dashing, guard alerts and pursuit, the escape timer, and the win and loss screens."
+  ],
+  "unchecked": [
+    "The original build is keyboard-only. No human playthrough or listening test was recorded."
+  ]
+}

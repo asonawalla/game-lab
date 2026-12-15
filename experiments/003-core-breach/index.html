@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CORE BREACH — a stealth escape</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#05070c;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  #wrap{position:relative}
+  canvas{display:block;background:#05070c;border:1px solid #1b2330;border-radius:10px;
+         box-shadow:0 0 0 1px #000, 0 20px 80px -20px #0af3}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="960" height="640"></canvas></div>
+<script>
+"use strict";
+// ============================================================
+// CORE BREACH — single-file stealth escape game
+// Steal the quantum core. Then run. The facility wants you dead.
+// ============================================================
+
+window.__errors = [];
+window.addEventListener("error", e => window.__errors.push(String(e.message||e)));
+
+// ---------- constants ----------
+const VW = 960, VH = 640;           // view size (css px)
+const TILE = 26;                    // px per tile
+const GW = 75, GH = 57;             // map grid size
+const MAPW = GW*TILE, MAPH = GH*TILE;
+const PI = Math.PI, TAU = PI*2;
+
+const COL = {
+  bg:"#05070c", floorA:"#141a24", floorB:"#121722", floorLine:"#1a2230",
+  wall:"#2a3140", wallTop:"#39425a", wallDeep:"#10141b",
+  vaultFloor:"#241f14", vaultLine:"#3a2f18", elevFloor:"#12281d",
+  player:"#7fd4ff", playerCore:"#ffd166", guard:"#e2574c", guardAlert:"#ff8a5c",
+  core:"#ffd166", hud:"#cfe3ff", dim:"#7a8aa5"
+};
+
+// ---------- utils ----------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist=(x1,y1,x2,y2)=>Math.hypot(x2-x1,y2-y1);
+function normAngle(a){while(a>PI)a-=TAU;while(a<-PI)a+=TAU;return a;}
+const midi=m=>440*Math.pow(2,(m-69)/12);
+
+// ---------- canvas ----------
+const cv = document.getElementById("cv");
+const dpr = Math.min(2, window.devicePixelRatio||1);
+cv.width = VW*dpr; cv.height = VH*dpr;
+cv.style.width = VW+"px"; cv.style.height = VH+"px";
+const ctx = cv.getContext("2d");
+ctx.setTransform(dpr,0,0,dpr,0,0);
+
+const lightCv = document.createElement("canvas");
+lightCv.width = VW*dpr; lightCv.height = VH*dpr;
+const lctx = lightCv.getContext("2d");
+lctx.setTransform(dpr,0,0,dpr,0,0);
+
+// ---------- audio ----------
+const AudioEngine = (()=>{
+  let actx=null, master=null, musicGain=null, sirenGain=null, sirenOsc=null, sirenLfo=null;
+  let schedTimer=null, step=0, nextTime=0, mode="none", bpm=100, muted=false;
+  const spb=()=>60/bpm/4;
+  function init(){
+    if(actx) return;
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    master = actx.createDynamicsCompressor();
+    const out = actx.createGain(); out.gain.value=0.6;
+    master.connect(out); out.connect(actx.destination);
+    musicGain = actx.createGain(); musicGain.gain.value=1; musicGain.connect(master);
+    // siren (alarm)
+    sirenGain = actx.createGain(); sirenGain.gain.value=0;
+    sirenOsc = actx.createOscillator(); sirenOsc.type="sawtooth"; sirenOsc.frequency.value=560;
+    sirenLfo = actx.createOscillator(); sirenLfo.type="sine"; sirenLfo.frequency.value=0.85;
+    const lfoAmt = actx.createGain(); lfoAmt.gain.value=190;
+    sirenLfo.connect(lfoAmt); lfoAmt.connect(sirenOsc.frequency);
+    const sg = actx.createGain(); sg.gain.value=0.035;
+    sirenOsc.connect(sg); sg.connect(sirenGain); sirenGain.connect(master);
+    sirenOsc.start(); sirenLfo.start();
+  }
+  function noiseBuf(){
+    const n = actx.sampleRate*0.3, b = actx.createBuffer(1,n,actx.sampleRate);
+    const d = b.getChannelData(0);
+    for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+    return b;
+  }
+  let _nb=null;
+  function env(node,t,dur,peak){const g=actx.createGain();g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);node.connect(g);g.connect(musicGain||master);return g;}
+  function tone(f,t,dur,peak,type="sine",slide=0,dest=null){
+    const o=actx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),t+dur);
+    const g=actx.createGain();g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+dur+0.02);
+  }
+  function noise(t,dur,peak,fType,f0,f1){
+    if(!_nb)_nb=noiseBuf();
+    const s=actx.createBufferSource();s.buffer=_nb;
+    const f=actx.createBiquadFilter();f.type=fType;f.frequency.setValueAtTime(f0,t);
+    if(f1)f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+    const g=actx.createGain();g.gain.setValueAtTime(peak,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+0.02);
+  }
+  const BASS=[33,33,0,33, 0,33,0,40, 36,36,0,36, 0,38,0,43];
+  const LEAD=[69,0,76,72, 0,76,79,0, 76,72,0,69, 72,0,76,0, 0,79,84,79, 76,0,72,76, 0,69,0,72, 79,0,76,0];
+  function schedule(s,t){
+    if(mode==="escape"){
+      if(s%4===0) tone(120,t,0.12,0.5,"sine",-75);          // kick
+      if(s%8===4) { noise(t,0.14,0.28,"bandpass",1800); tone(190,t,0.09,0.2,"triangle",-60); } // snare
+      if(s%2===1) noise(t,0.03,s%4===3?0.07:0.04,"highpass",7000);                              // hats
+      const b=BASS[s%16]; if(b) tone(midi(b),t,0.11,0.22,"sawtooth",-10);
+      const l=LEAD[s%32]; if(l) tone(midi(l),t,0.09,0.06,"square",0);
+      if(escapeTimer<12 && s%8===0) tone(55,t,0.16,0.5,"sine",-25); // heartbeat
+    } else if(mode==="infil"){
+      if(s%16===0){ [55,65.4,82.4,110].forEach((f,i)=>tone(f,t,2.3,0.045,"triangle",0)); }
+      if(s%16===8) tone(110,t,0.1,0.14,"sine",-60);
+      if(s%4===2) noise(t,0.025,0.02,"highpass",8000);
+    }
+  }
+  function tick(){
+    if(!actx||mode==="none")return;
+    const target = mode==="escape" ? (escapeTimer<15?148:140) : 100;
+    bpm = target;
+    while(nextTime < actx.currentTime+0.12){
+      schedule(step,nextTime);
+      step=(step+1)%32; nextTime+=spb();
+    }
+  }
+  return {
+    start(m){ init(); actx.resume(); mode=m; step=0; nextTime=actx.currentTime+0.06;
+      if(!schedTimer) schedTimer=setInterval(tick,25); },
+    setMode(m){ mode=m; },
+    stop(){ mode="none"; },
+    siren(on){ if(!actx)return; sirenGain.gain.setTargetAtTime(on?1:0, actx.currentTime, 0.15); },
+    dash(){ if(actx) noise(actx.currentTime,0.2,0.18,"bandpass",300,2400); },
+    hurt(){ if(actx){const t=actx.currentTime; tone(100,t,0.28,0.35,"square",-55); noise(t,0.2,0.3,"lowpass",900);} },
+    pickup(){ if(actx){const t=actx.currentTime; [660,880,1320,1760].forEach((f,i)=>tone(f,t+i*0.07,0.3,0.18,"triangle",0));} },
+    debris(){ if(actx) noise(actx.currentTime,0.3,0.3,"lowpass",600,120); },
+    win(){ if(actx){const t=actx.currentTime;[523,659,784,1047,1319].forEach((f,i)=>tone(f,t+i*0.11,0.6,0.2,"triangle",0));} },
+    fail(){ if(actx){const t=actx.currentTime; tone(300,t,0.9,0.3,"sawtooth",-260); noise(t,0.9,0.2,"lowpass",500);} },
+    ui(){ if(actx) tone(880,actx.currentTime,0.06,0.1,"square",0); },
+    mute(){ muted=!muted; if(actx) master.gain.setTargetAtTime(muted?0:0.9, actx.currentTime,0.05); return muted; }
+  };
+})();
+
+// ---------- world state ----------
+let seed, rng, map, zone, rubble, guards, particles, debrisArr;
+let rooms, roomAt, startRoom, vaultRoom, edges;
+let mapCanvas, lamps;
+let state = "title";            // title | play | win | lose
+let loseReason = "";
+let player, cam={x:0,y:0}, shake=0, dmgFlash=0, msgText="", msgTime=0;
+let coreTaken=false, alarm=false, lastSeenAt=0, escapeTimer=0;
+let flow=null, flowDir=null, lastFlow=0;
+let pathCache = new Map();
+let coreBob=0, clock=0, winStats=null;
+
+const keys = Object.create(null);
+window.addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==="Enter"){
+    if(state==="title"){ startRun(); }
+    else if(state==="win"||state==="lose"){ newRun(); startRun(); }
+  }
+  if(e.code==="KeyR" && state!=="title"){ newRun(); startRun(); }
+  if(e.code==="KeyM"){ mutedNow = AudioEngine.mute(); }
+  if(e.code==="KeyP"||e.code==="Escape"){ if(state==="play") paused=!paused; }
+},{passive:false});
+window.addEventListener("keyup",e=>{keys[e.code]=false;});
+let paused=false, mutedNow=false;
+window.addEventListener("blur",()=>{ if(state==="play") paused=true; });
+
+// ---------- map generation ----------
+function idx(x,y){return y*GW+x;}
+function solid(x,y){ return x<0||y<0||x>=GW||y>=GH||map[y][x]===1; }
+function passable(x,y){ return !solid(x,y); }
+
+function genWorld(){
+  rng = mulberry32(seed);
+  map = Array.from({length:GH},()=>new Uint8Array(GW));
+  zone = Array.from({length:GH},()=>new Uint8Array(GW)); // 0 floor 1 vault 2 elevator
+  rubble = Array.from({length:GH},()=>new Uint8Array(GW));
+  rooms = []; roomAt = new Map(); edges = new Map();
+  for(let j=0;j<7;j++)for(let i=0;i<9;i++){
+    const cx=4+8*i, cy=4+8*j, hs=rng()<0.5?2:3;
+    const r={i,j,cx,cy,hs,id:rooms.length};
+    rooms.push(r); roomAt.set(i+","+j,r);
+    for(let y=cy-hs;y<=cy+hs;y++)for(let x=cx-hs;x<=cx+hs;x++) map[y][x]=0;
+  }
+  const carve=(x,y)=>{ if(x>0&&y>0&&x<GW-1&&y<GH-1) map[y][x]=0; };
+  function connect(a,b){
+    if(edges.get(a.id)?.has(b.id)) return;
+    const edgeSet=id=>{let s=edges.get(id);if(!s){s=new Set();edges.set(id,s);}return s;};
+    edgeSet(a.id).add(b.id); edgeSet(b.id).add(a.id);
+    const horizFirst = rng()<0.5;
+    const h=(x0,y0,x1)=>{const s=Math.min(x0,x1),e=Math.max(x0,x1);const o=rng()<0.5?1:0;
+      for(let x=s;x<=e;x++){carve(x,y0);carve(x,y0+1-o*2===y0-1?y0-1:y0+1);}};
+    const v=(x,y0,y1)=>{const s=Math.min(y0,y1),e=Math.max(y0,y1);const o=rng()<0.5?1:0;
+      for(let y=s;y<=e;y++){carve(x,y);carve(x+(o?x+1:x-1),y);}};
+    const doH=()=>h(a.cx,a.cy,b.cx,a.cy), doV=()=>v(b.cx,a.cy,b.cy);
+    if(horizFirst){doH();doV();}else{doV();doH();}
+  }
+  // prim's mst over grid adjacency
+  const inTree=new Set([0]); const rest=rooms.slice(1);
+  while(rest.length){
+    let best=null,bestW=1e9;
+    for(const r of rest)for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const n=roomAt.get((r.i+di)+","+(r.j+dj));
+      if(n&&inTree.has(n.id)){ const w=rng(); if(w<bestW){bestW=w;best=[r,n];} }
+    }
+    const [r,n]=best; inTree.add(r.id); rest.splice(rest.indexOf(r),1); connect(r,n);
+  }
+  // extra loops for chase routes
+  for(const r of rooms)for(const [di,dj] of [[1,0],[0,1]]){
+    const n=roomAt.get((r.i+di)+","+(r.j+dj));
+    if(n && rng()<0.35) connect(r,n);
+  }
+  // start = random room on left column, vault = farthest by edge-distance
+  const lefts=rooms.filter(r=>r.i===0);
+  startRoom=lefts[Math.floor(rng()*lefts.length)];
+  const bd=new Map(rooms.map(r=>[r.id,1e9])); bd.set(startRoom.id,0);
+  const q=[startRoom];
+  while(q.length){ const r=q.shift(); edges.get(r.id)?.forEach(id=>{ if(bd.get(id)>bd.get(r.id)+1){bd.set(id,bd.get(r.id)+1);q.push(rooms[id]);} }); }
+  vaultRoom=rooms.reduce((a,b)=>bd.get(b.id)>bd.get(a.id)?b:a);
+  // zones
+  for(let y=vaultRoom.cy-vaultRoom.hs;y<=vaultRoom.cy+vaultRoom.hs;y++)
+    for(let x=vaultRoom.cx-vaultRoom.hs;x<=vaultRoom.cx+vaultRoom.hs;x++) zone[y][x]=1;
+  for(let y=startRoom.cy-1;y<=startRoom.cy+1;y++)
+    for(let x=startRoom.cx-1;x<=startRoom.cx+1;x++) zone[y][x]=2;
+  // lamps at room centers
+  lamps = rooms.map(r=>({x:r.cx*TILE+TILE/2, y:r.cy*TILE+TILE/2, vault:r===vaultRoom}));
+  // guards
+  guards=[];
+  const near=(r,c,d)=>Math.abs(r.i-c.i)+Math.abs(r.j-c.j)<=d;
+  const spots=rooms.filter(r=>r!==startRoom&&r!==vaultRoom&&!near(r,startRoom,1)&&near(r,vaultRoom,9));
+  // spread: shuffle then keep rooms far apart from each other
+  spots.sort(()=>rng()-0.5);
+  const chosen=[];
+  for(const r of spots){ if(chosen.every(c=>Math.abs(c.i-r.i)+Math.abs(c.j-r.j)>=2)) chosen.push(r); }
+  for(const r of chosen.slice(0,10)){
+    const nbList=[...(edges.get(r.id)||[])].map(id=>rooms[id]);
+    guards.push({
+      x:r.cx*TILE+TILE/2, y:r.cy*TILE+TILE/2, face:rng()*TAU,
+      home:r, nb:nbList.length?nbList:[r], path:null, wait:0,
+      state:"patrol", susp:0, seen:false, lastSeen:null, invTarget:null, invT:0,
+      speed:72, cd:0, scan:rng()*TAU, chaseT:0
+    });
+  }
+  particles=[]; debrisArr=[]; pathCache=new Map(); flow=null; flowDir=null;
+  preRenderMap();
+}
+
+function preRenderMap(){
+  mapCanvas=document.createElement("canvas");
+  mapCanvas.width=MAPW; mapCanvas.height=MAPH;
+  const c=mapCanvas.getContext("2d");
+  c.fillStyle="#0a0d13"; c.fillRect(0,0,MAPW,MAPH);
+  const nz=mulberry32(seed^0x9e37);
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+    const px=x*TILE, py=y*TILE;
+    if(map[y][x]===0){
+      const z=zone[y][x];
+      let base = z===1?COL.vaultFloor : z===2?COL.elevFloor : (x+y)%2?COL.floorA:COL.floorB;
+      c.fillStyle=base; c.fillRect(px,py,TILE,TILE);
+      if(nz()<0.09){ c.fillStyle="rgba(255,255,255,0.025)"; c.fillRect(px+2,py+2,TILE-4,TILE-4); }
+      c.strokeStyle=z===1?COL.vaultLine:"rgba(160,190,255,0.05)"; c.lineWidth=1;
+      c.strokeRect(px+0.5,py+0.5,TILE-1,TILE-1);
+    } else {
+      const nearFloor = (map[y-1]&&map[y-1][x]===0)||(map[y+1]&&map[y+1][x]===0)||(map[y][x-1]===0)||(map[y][x+1]===0)||
+                        (zone[y-1]&&zone[y-1][x])||(zone[y+1]&&zone[y+1][x])||zone[y][x-1]||zone[y][x+1];
+      if(nearFloor){
+        c.fillStyle=COL.wall; c.fillRect(px,py,TILE,TILE);
+        if(map[y-1]&&map[y-1][x]===0){ c.fillStyle=COL.wallTop; c.fillRect(px,py,TILE,4); }
+        c.strokeStyle="rgba(0,0,0,0.35)"; c.strokeRect(px+0.5,py+0.5,TILE-1,TILE-1);
+      } else { c.fillStyle=COL.wallDeep; c.fillRect(px,py,TILE,TILE); }
+    }
+  }
+  // vault pedestal
+  const vx=vaultRoom.cx*TILE, vy=vaultRoom.cy*TILE;
+  c.fillStyle="#3a2f18"; c.beginPath(); c.arc(vx+TILE/2,vy+TILE/2,16,0,TAU); c.fill();
+  c.strokeStyle="#ffd16655"; c.lineWidth=2; c.stroke();
+}
+
+// ---------- pathfinding ----------
+function astar(sx,sy,tx,ty){
+  const s=idx(sx,sy), t=idx(tx,ty);
+  if(solid(sx,sy)||solid(tx,ty)) return null;
+  const key=s+","+t, cached=pathCache.get(key);
+  if(cached!==undefined) return cached;
+  const g=new Map(), prev=new Map(), open=[[0,s]];
+  g.set(s,0);
+  const h=n=>{const x=n%GW,y=(n/GW)|0;return Math.abs(x-tx)+Math.abs(y-ty);};
+  while(open.length){
+    let bi=0; for(let i=1;i<open.length;i++)if(open[i][0]+h(open[i][1])<open[bi][0]+h(open[bi][1]))bi=i;
+    const [,cur]=open.splice(bi,1);
+    if(cur===t){ const path=[]; let n=cur; while(n!==undefined){ path.push({x:n%GW,y:(n/GW)|0}); n=prev.get(n); } path.reverse(); pathCache.set(key,path); return path; }
+    const cx=cur%GW, cy=(cur/GW)|0;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=cx+dx, ny=cy+dy;
+      if(solid(nx,ny))continue;
+      const n=idx(nx,ny), ng=g.get(cur)+1;
+      if(ng<(g.get(n)??1e9)){ g.set(n,ng); prev.set(n,cur); open.push([ng,n]); }
+    }
+    if(open.length>4000) break;
+  }
+  pathCache.set(key,null); return null;
+}
+
+function recomputeFlow(){
+  if(!flow){ flow=new Int32Array(GW*GH).fill(-1); flowDir=new Int8Array(GW*GH*2); }
+  flow.fill(-1);
+  const px=clamp((player.x/TILE)|0,0,GW-1), py=clamp((player.y/TILE)|0,0,GH-1);
+  if(solid(px,py)) return;
+  flow[idx(px,py)]=0;
+  const q=[idx(px,py)]; let head=0;
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  while(head<q.length){
+    const cur=q[head++]; const cx=cur%GW, cy=(cur/GW)|0, d=flow[cur];
+    for(const [dx,dy] of dirs){
+      const nx=cx+dx, ny=cy+dy;
+      if(nx<0||ny<0||nx>=GW||ny>=GH||map[ny][nx]===1||flow[idx(nx,ny)]!==-1)continue;
+      flow[idx(nx,ny)]=d+1;
+      flowDir[idx(nx,ny)*2]=cx-nx; flowDir[idx(nx,ny)*2+1]=cy-ny; // step toward parent (player)
+      q.push(idx(nx,ny));
+    }
+  }
+}
+
+// ---------- LOS ----------
+function los(x0,y0,x1,y1){
+  const d=dist(x0,y0,x1,y1), steps=Math.ceil(d/7);
+  for(let i=1;i<steps;i++){
+    const x=x0+(x1-x0)*i/steps, y=y0+(y1-y0)*i/steps;
+    if(solid((x/TILE)|0,(y/TILE)|0)) return false;
+  }
+  return true;
+}
+
+// ---------- game flow ----------
+function newRun(){
+  seed=(location.search.match(/seed=(\d+)/)?.[1]? +RegExp.$1 : (Date.now()^Math.random()*1e9)>>>0);
+  genWorld();
+  coreTaken=false; alarm=false; escapeTimer=0; msgText=""; msgTime=0; shake=0; dmgFlash=0;
+  particles=[]; debrisArr=[]; winStats=null; AudioEngine.siren(false);
+}
+function startRun(){
+  player={x:startRoom.cx*TILE+TILE/2, y:startRoom.cy*TILE+TILE/2-20, vx:0,vy:0, face:0,
+          integrity:3, stamina:100, sprinting:false, dashT:0, dashCd:0, inv:0, trail:[]};
+  cam={x:player.x-VW/2,y:player.y-VH/2};
+  state="play"; paused=false;
+  msg("OBJECTIVE: REACH THE VAULT — retrieve the quantum core");
+  AudioEngine.start("infil");
+}
+function msg(t){ msgText=t; msgTime=clock+3.4; }
+
+function forceEscape(){ // debug/test hook + core pickup path
+  coreTaken=true; alarm=true; escapeTimer=80; lastSeenAt=clock;
+  recomputeFlow();
+  AudioEngine.setMode("escape"); AudioEngine.siren(true);
+  for(const g of guards){ g.state="chase"; g.susp=1; g.path=null; }
+  msg("CORE SECURED — GET TO THE ELEVATOR");
+  AudioEngine.pickup();
+  burst(player.x,player.y,COL.core,26);
+  shake=Math.max(shake,7);
+}
+
+// ---------- particles ----------
+function burst(x,y,color,n,spd=160){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*TAU, s=spd*(0.3+Math.random()*0.7);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.5+Math.random()*0.5,max:1,color,r:1.5+Math.random()*2});
+  }
+}
+
+// ---------- debris ----------
+let nextDebris=0;
+function updateDebris(dt){
+  if(!coreTaken) return;
+  if(clock>nextDebris){
+    const urgency = 1 - escapeTimer/80;
+    nextDebris = clock + (1.05 - 0.55*urgency) * (0.7+Math.random()*0.6);
+    for(let tries=0;tries<24;tries++){
+      const a=Math.random()*TAU, d=140+Math.random()*460;
+      const tx=clamp(((player.x+Math.cos(a)*d)/TILE)|0,1,GW-2), ty=clamp(((player.y+Math.sin(a)*d)/TILE)|0,1,GH-2);
+      if(solid(tx,ty)||zone[ty][tx]===2)continue;
+      debrisArr.push({tx,ty,t:0,done:false});
+      break;
+    }
+  }
+  for(const d of debrisArr){
+    d.t+=dt;
+    if(!d.done && d.t>=1.0){
+      d.done=true; rubble[d.ty][d.tx]=1;
+      AudioEngine.debris();
+      const cx=d.tx*TILE+TILE/2, cy=d.ty*TILE+TILE/2;
+      burst(cx,cy,"#8a8f9a",14,120);
+      if(dist(player.x,player.y,cx,cy)<20 && player.inv<=0) hurtPlayer();
+      if(dist(player.x,player.y,cx,cy)<260) shake=Math.max(shake,4);
+    }
+  }
+  debrisArr=debrisArr.filter(d=>d.t<1.05);
+}
+
+function hurtPlayer(){
+  player.integrity-=1; player.inv=1.3; dmgFlash=0.5; shake=Math.max(shake,10);
+  AudioEngine.hurt(); burst(player.x,player.y,"#ff5a4d",18);
+  if(player.integrity<=0) lose("CONTAINMENT TEAM CAPTURED YOU");
+}
+function lose(reason){ if(state!=="play")return; state="lose"; loseReason=reason; AudioEngine.stop(); AudioEngine.siren(false); AudioEngine.fail(); }
+function win(){ if(state!=="play")return; state="win";
+  winStats={time:escapeTimer,integrity:player.integrity,quiet:!everSpottedBeforeCore};
+  AudioEngine.stop(); AudioEngine.siren(false); AudioEngine.win(); }
+
+let everSpottedBeforeCore=false;
+
+// ---------- update ----------
+function update(dt){
+  clock+=dt; coreBob+=dt;
+  if(state!=="play"||paused) return;
+
+  // --- player input ---
+  let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  let iy=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+  const mag=Math.hypot(ix,iy); if(mag){ix/=mag;iy/=mag;}
+  if(ix||iy) player.face=Math.atan2(iy,ix);
+  player.sprinting=(keys.ShiftLeft||keys.ShiftRight)&&mag>0&&player.stamina>1;
+  let spd=140*(player.sprinting?1.48:1);
+  if(rubble[(player.y/TILE)|0]&&rubble[(player.y/TILE)|0][(player.x/TILE)|0]) spd*=0.55;
+  if(player.dashT>0){ player.dashT-=dt; spd=460; ix=Math.cos(player.dashA); iy=Math.sin(player.dashA); }
+  else if((keys.Space)&&player.dashCd<=0&&mag){ player.dashT=0.16; player.dashCd=1.15; player.dashA=player.face; AudioEngine.dash(); burst(player.x,player.y,"#9fe0ff",10,80); }
+  player.dashCd-=dt; player.inv-=dt;
+  if(player.sprinting){ player.stamina=Math.max(0,player.stamina-42*dt); player.sprintT=0.5; }
+  else if(player.sprintT>0)player.sprintT-=dt; else player.stamina=Math.min(100,player.stamina+34*dt);
+
+  // move + collide
+  const r=8;
+  let nx=player.x+ix*spd*dt;
+  if(!hitsWall(nx,player.y,r))player.x=nx;
+  let ny=player.y+iy*spd*dt;
+  if(!hitsWall(player.x,ny,r))player.y=ny;
+  function hitsWall(x,y,rad){
+    for(const [ox,oy] of [[-rad,-rad],[rad,-rad],[-rad,rad],[rad,rad],[0,0]]){
+      if(solid(((x+ox)/TILE)|0,((y+oy)/TILE)|0))return true;
+    } return false;
+  }
+
+  // --- guards ---
+  const needFlow = alarm||coreTaken;
+  if(needFlow && clock-lastFlow>0.3){ lastFlow=clock; recomputeFlow(); }
+  for(const g of guards){
+    g.cd-=dt;
+    let target=null, gspd=g.speed;
+    if(coreTaken){ g.state="chase"; }
+    else if(alarm){ g.state="chase"; }
+
+    if(g.state==="chase"){
+      gspd = 128;
+      if(flow){
+        const ti=idx(clamp((g.x/TILE)|0,0,GW-1),clamp((g.y/TILE)|0,0,GH-1));
+        if(flow[ti]>0){
+          const dx=flowDir[ti*2], dy=flowDir[ti*2+1];
+          target={x:((ti%GW)+dx)*TILE+TILE/2, y:(((ti/GW)|0)+dy)*TILE+TILE/2};
+        } else target={x:player.x,y:player.y};
+      } else target={x:player.x,y:player.y};
+      const dd=dist(g.x,g.y,player.x,player.y);
+      if(dd<260)shake=Math.max(shake,1.5);
+      if(dd<r2sum(g)&&g.cd<=0&&player.inv<=0){
+        g.cd=0.9; hurtPlayer();
+        const a=Math.atan2(player.y-g.y,player.x-g.x);
+        const kx=player.x+Math.cos(a)*46, ky=player.y+Math.sin(a)*46;
+        if(!hitsWall(kx,ky,8)){player.x=kx;player.y=ky;}
+      }
+    } else if(g.state==="investigate"){
+      gspd=96;
+      if(g.invTarget){
+        if(g.pathT===undefined||clock-g.pathT>0.4){ g.pathT=clock;
+          g.path=astar((g.x/TILE)|0,(g.y/TILE)|0,(g.invTarget.x/TILE)|0,(g.invTarget.y/TILE)|0); }
+        target=nextOnPath(g)||g.invTarget;
+        if(dist(g.x,g.y,g.invTarget.x,g.invTarget.y)<18){ g.state="patrol"; g.susp=0; g.path=null; g.wait=1.2; }
+      }
+    } else { // patrol
+      gspd=72;
+      if(g.wait>0){ g.wait-=dt; target=null; g.scan+=dt*2.2; g.face+=Math.sin(g.scan)*dt*1.6; }
+      else {
+        target=nextOnPath(g);
+        if(!target){
+          const nexts=g.nb;
+          const n=nexts[Math.floor(Math.random()*nexts.length)];
+          g.path=astar((g.x/TILE)|0,(g.y/TILE)|0,n.cx,n.cy);
+          target=nextOnPath(g);
+          if(!target){ g.wait=1+Math.random(); }
+        }
+      }
+    }
+    if(target){
+      const dx=target.x-g.x, dy=target.y-g.y, d=Math.hypot(dx,dy);
+      if(d>1.5){
+        g.x+=dx/d*gspd*dt; g.y+=dy/d*gspd*dt;
+        g.face+=normAngle(Math.atan2(dy,dx)-g.face)*Math.min(1,dt*8);
+      } else if(g.state==="patrol") { g.path&&g.path.length&&g.path.shift(); }
+    }
+
+    // detection (pre-core only)
+    if(!coreTaken){
+      const d=dist(g.x,g.y,player.x,player.y);
+      const range=g.state==="chase"?270:225, half=0.62;
+      const facing=Math.atan2(player.y-g.y,player.x-g.x);
+      const inCone=Math.abs(normAngle(facing-g.face))<half;
+      const seen=d<58 || (d<range && inCone && los(g.x,g.y,player.x,player.y));
+      if(seen){
+        g.seen=true; lastSeenAt=clock;
+        const rate=(1.5*(1-Math.min(1,d/range))+0.45)+(player.sprinting?0.9:0)+(d<58?1.4:0);
+        g.susp=Math.min(1,g.susp+rate*dt);
+        g.lastSeen={x:player.x,y:player.y};
+        if(g.susp>=1&&!alarm){ alarm=true; everSpottedBeforeCore=true; AudioEngine.siren(true); AudioEngine.setMode("escape"); msg("ALARM! — they know you're here"); shake=Math.max(shake,5); }
+        if(g.susp>=1){ g.state="chase"; }
+        else if(g.susp>0.5&&g.state==="patrol"){ g.state="investigate"; g.invTarget={...g.lastSeen}; g.path=null; }
+      } else {
+        g.susp=Math.max(0,g.susp-0.5*dt);
+        if(g.state==="investigate"&&g.susp<=0){g.state="patrol";g.path=null;}
+      }
+    }
+  }
+  function r2sum(g){return 8+8;}
+  function nextOnPath(g){
+    while(g.path&&g.path.length){
+      const w=g.path[0], wx=w.x*TILE+TILE/2, wy=w.y*TILE+TILE/2;
+      if(dist(g.x,g.y,wx,wy)<4){g.path.shift();continue;}
+      return {x:wx,y:wy};
+    }
+    return null;
+  }
+  // alarm recovery (pre-core)
+  if(alarm&&!coreTaken&&clock-lastSeenAt>6){
+    alarm=false; AudioEngine.siren(false); AudioEngine.setMode("infil");
+    for(const g of guards){ g.state="patrol"; g.susp=0; g.path=null; }
+    msg("ALARM OFFLINE — you slipped away");
+  }
+
+  // --- core pickup ---
+  if(!coreTaken){
+    if(dist(player.x,player.y,vaultRoom.cx*TILE+TILE/2,vaultRoom.cy*TILE+TILE/2)<18) forceEscape();
+  } else {
+    escapeTimer-=dt;
+    if(escapeTimer<=0){ escapeTimer=0; lose("THE FACILITY SEALED. SELF-DESTRUCT COMPLETE."); return; }
+    if(zone[clamp((player.y/TILE)|0,0,GH-1)][clamp((player.x/TILE)|0,0,GW-1)]===2){ win(); return; }
+  }
+
+  updateDebris(dt);
+
+  // particles
+  for(const p of particles){ p.life-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.92; p.vy*=0.92; }
+  particles=particles.filter(p=>p.life>0);
+
+  // camera
+  const tx=clamp(player.x-VW/2,0,MAPW-VW), ty=clamp(player.y-VH/2,0,MAPH-VH);
+  cam.x=lerp(cam.x,tx,Math.min(1,dt*7)); cam.y=lerp(cam.y,ty,Math.min(1,dt*7));
+  shake=Math.max(0,shake-dt*14);
+  dmgFlash=Math.max(0,dmgFlash-dt*1.4);
+}
+
+// ---------- render ----------
+function draw(){
+  ctx.fillStyle=COL.bg; ctx.fillRect(0,0,VW,VH);
+  let cx=cam.x, cy=cam.y;
+  if(state==="title"){
+    cx=MAPW/2-VW/2+Math.sin(clock*0.13)*380;
+    cy=MAPH/2-VH/2+Math.cos(clock*0.1)*240;
+  }
+  const shX=(Math.random()*2-1)*shake, shY=(Math.random()*2-1)*shake;
+  const ox=-cx+shX, oy=-cy+shY;
+
+  ctx.save(); ctx.translate(ox,oy);
+  if(mapCanvas) ctx.drawImage(mapCanvas,0,0);
+
+  // elevator pulse
+  const ep=0.5+0.5*Math.sin(clock*4);
+  for(let y=startRoom.cy-1;y<=startRoom.cy+1;y++)for(let x=startRoom.cx-1;x<=startRoom.cx+1;x++){
+    ctx.fillStyle=`rgba(80,255,160,${0.05+0.10*ep})`; ctx.fillRect(x*TILE,y*TILE,TILE,TILE);
+  }
+  ctx.fillStyle=`rgba(120,255,190,${0.5+0.5*ep})`;
+  ctx.font="700 10px ui-monospace,monospace"; ctx.textAlign="center";
+  ctx.fillText("EXIT", startRoom.cx*TILE+TILE/2, startRoom.cy*TILE+TILE/2-20);
+
+  // core
+  if(!coreTaken){
+    const gx=vaultRoom.cx*TILE+TILE/2, gy=vaultRoom.cy*TILE+TILE/2;
+    const pr=10+Math.sin(coreBob*3)*2;
+    const grd=ctx.createRadialGradient(gx,gy,0,gx,gy,60);
+    grd.addColorStop(0,"rgba(255,209,102,0.55)");grd.addColorStop(1,"rgba(255,209,102,0)");
+    ctx.fillStyle=grd; ctx.fillRect(gx-60,gy-60,120,120);
+    ctx.fillStyle=COL.core; ctx.beginPath(); ctx.arc(gx,gy,pr,0,TAU); ctx.fill();
+    ctx.strokeStyle="#fff8"; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(gx,gy,pr+5,coreBob,coreBob+1.7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(gx,gy,pr+5,coreBob+PI,coreBob+PI+1.7); ctx.stroke();
+  }
+
+  // debris telegraph + rubble
+  for(const d of debrisArr){
+    const dx=d.tx*TILE+TILE/2, dy=d.ty*TILE+TILE/2;
+    if(d.t<1){
+      const p=d.t;
+      ctx.strokeStyle=`rgba(255,70,60,${0.35+0.4*Math.abs(Math.sin(p*9))})`;
+      ctx.lineWidth=2; ctx.beginPath(); ctx.arc(dx,dy,TILE*0.55*(0.4+p*0.6),0,TAU); ctx.stroke();
+      if(p>0.5){ ctx.fillStyle="#000d"; ctx.beginPath(); ctx.arc(dx,dy-p*90,9,0,TAU); ctx.fill();
+        ctx.fillStyle="#7a7f8a"; ctx.beginPath(); ctx.arc(dx,dy-p*90,8,0,TAU); ctx.fill(); }
+    }
+  }
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++) if(rubble[y][x]){
+    const px=x*TILE,py=y*TILE;
+    ctx.fillStyle="#4a4f5a";
+    ctx.beginPath();ctx.arc(px+9,py+14,6,0,TAU);ctx.arc(px+18,py+10,7,0,TAU);ctx.arc(px+14,py+19,5,0,TAU);ctx.fill();
+  }
+
+  // guards
+  for(const g of guards){
+    if(state!=="title" && dist(g.x,g.y,cx+VW/2,cy+VH/2)>640) continue;
+    const chase=g.state==="chase", alert=g.state==="investigate"||g.susp>0.4;
+    ctx.fillStyle=chase?"#c73a30":alert?"#d96a45":"#a04a42";
+    ctx.beginPath(); ctx.arc(g.x,g.y,9,0,TAU); ctx.fill();
+    ctx.fillStyle="#1c0d0b"; ctx.beginPath(); ctx.arc(g.x+Math.cos(g.face)*3.4,g.y+Math.sin(g.face)*3.4,3,0,TAU); ctx.fill();
+    if(chase||alert){ ctx.fillStyle="#fff";ctx.font="700 13px ui-monospace,monospace";ctx.textAlign="center";ctx.fillText(alert&&!chase?"?":"!",g.x,g.y-14); }
+    // suspicion pip
+    if(g.susp>0.05&&g.susp<1&&state==="play"){
+      ctx.fillStyle="#0009";ctx.fillRect(g.x-10,g.y-20,20,3);
+      ctx.fillStyle=alert?"#ffb454":"#7a8aa5";ctx.fillRect(g.x-10,g.y-20,20*g.susp,3);
+    }
+  }
+
+  // player
+  if(state!=="title"){
+    const p=player;
+    if(p.inv>0&&Math.floor(clock*14)%2===0){}else{
+      if(p.dashT>0){ ctx.strokeStyle="rgba(127,212,255,0.5)";ctx.lineWidth=6;
+        ctx.beginPath();ctx.moveTo(p.x-Math.cos(p.dashA)*22,p.y-Math.sin(p.dashA)*22);ctx.lineTo(p.x,p.y);ctx.stroke(); }
+      ctx.fillStyle=COL.player; ctx.beginPath(); ctx.arc(p.x,p.y,8,0,TAU); ctx.fill();
+      ctx.fillStyle="#06202e"; ctx.beginPath(); ctx.arc(p.x+Math.cos(p.face)*3,p.y+Math.sin(p.face)*3,2.6,0,TAU); ctx.fill();
+      if(coreTaken){
+        const grd=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,34);
+        grd.addColorStop(0,"rgba(255,209,102,0.4)");grd.addColorStop(1,"rgba(255,209,102,0)");
+        ctx.fillStyle=grd;ctx.beginPath();ctx.arc(p.x,p.y,34,0,TAU);ctx.fill();
+        ctx.fillStyle=COL.core;ctx.beginPath();ctx.arc(p.x-11*Math.cos(p.face),p.y-11*Math.sin(p.face),4,0,TAU);ctx.fill();
+      }
+    }
+  }
+
+  // particles
+  for(const p of particles){ ctx.globalAlpha=clamp(p.life/p.max,0,1); ctx.fillStyle=p.color;
+    ctx.fillRect(p.x-p.r/2,p.y-p.r/2,p.r,p.r); }
+  ctx.globalAlpha=1;
+  ctx.restore();
+
+  // ---------- darkness + lights ----------
+  lctx.save(); lctx.setTransform(dpr,0,0,dpr,0,0);
+  lctx.clearRect(0,0,VW,VH);
+  lctx.fillStyle="rgba(4,6,12,0.78)"; lctx.fillRect(0,0,VW,VH);
+  lctx.globalCompositeOperation="destination-out";
+  const punch=(wx,wy,r,strength)=>{
+    const x=wx+ox,y=wy+oy;
+    if(x<-r||y<-r||x>VW+r||y>VH+r)return;
+    const g=lctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0,`rgba(0,0,0,${strength})`);g.addColorStop(1,"rgba(0,0,0,0)");
+    lctx.fillStyle=g;lctx.beginPath();lctx.arc(x,y,r,0,TAU);lctx.fill();
+  };
+  for(const l of lamps) punch(l.x,l.y,l.vault?150:62,l.vault?0.9:0.45);
+  if(state!=="title") punch(player.x,player.y,170,1);
+  lctx.globalCompositeOperation="source-over";
+  if(alarm){ const p=0.5+0.5*Math.sin(clock*7); lctx.fillStyle=`rgba(255,30,30,${0.05+0.05*p})`; lctx.fillRect(0,0,VW,VH); }
+  // chasing guards punch through darkness so they read as threats
+  if(alarm||coreTaken) for(const g of guards) if(g.state==="chase")
+    (()=>{ const x=g.x+ox,y=g.y+oy; if(x<-60||y<-60||x>VW+60||y>VH+60)return;
+      const gg=lctx.createRadialGradient(x,y,0,x,y,55);
+      gg.addColorStop(0,"rgba(0,0,0,0.85)");gg.addColorStop(1,"rgba(0,0,0,0)");
+      lctx.globalCompositeOperation="destination-out";
+      lctx.fillStyle=gg;lctx.beginPath();lctx.arc(x,y,55,0,TAU);lctx.fill();
+      lctx.globalCompositeOperation="source-over"; })();
+  lctx.restore();
+  ctx.drawImage(lightCv,0,0,VW,VH);
+
+  // vision cones (above darkness)
+  ctx.save(); ctx.translate(ox,oy);
+  for(const g of guards){
+    const chase=g.state==="chase";
+    const range=chase?270:225, half=0.62;
+    const n=14;
+    ctx.beginPath(); ctx.moveTo(g.x,g.y);
+    for(let i=0;i<=n;i++){
+      const a=g.face-half+ (2*half)*i/n;
+      let d=range;
+      for(let s=6;s<range;s+=7){
+        if(solid(((g.x+Math.cos(a)*s)/TILE)|0,((g.y+Math.sin(a)*s)/TILE)|0)){d=s;break;}
+      }
+      ctx.lineTo(g.x+Math.cos(a)*d,g.y+Math.sin(a)*d);
+    }
+    ctx.closePath();
+    ctx.fillStyle=chase?"rgba(255,80,50,0.08)":state==="title"?"rgba(255,200,120,0.10)":"rgba(255,210,120,0.12)";
+    ctx.fill();
+    if(chase){ // thin edge so cones still read against the red wash
+      ctx.strokeStyle="rgba(255,90,60,0.22)"; ctx.lineWidth=1; ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // ---------- HUD ----------
+  if(state==="play"||state==="win"||state==="lose") drawHud();
+  if(state==="title") drawTitle();
+  if(state==="win") drawEnd(true);
+  if(state==="lose") drawEnd(false);
+  if(paused&&state==="play"){
+    overlay(0.6); text("PAUSED","center",VH/2-10,26,"#cfe3ff"); text("P to resume","center",VH/2+24,13,"#7a8aa5");
+  }
+  // damage flash / vignette
+  if(dmgFlash>0){ctx.fillStyle=`rgba(255,30,20,${dmgFlash*0.4})`;ctx.fillRect(0,0,VW,VH);}
+  if(coreTaken&&state==="play"){
+    const danger=clamp(1-escapeTimer/20,0,1);
+    if(danger>0){const p=0.5+0.5*Math.sin(clock*6);
+      const g=ctx.createRadialGradient(VW/2,VH/2,VH/3,VW/2,VH/2,VH);
+      g.addColorStop(0,"rgba(255,0,0,0)");g.addColorStop(1,`rgba(255,0,0,${0.25*danger*(0.6+0.4*p)})`);
+      ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);}
+  }
+}
+
+function overlay(a){ctx.fillStyle=`rgba(5,7,12,${a})`;ctx.fillRect(0,0,VW,VH);}
+function text(t,align,x,y,size,color,weight=700){
+  ctx.font=`${weight} ${size}px ui-monospace,monospace`;ctx.textAlign=align;ctx.fillStyle=color;
+  ctx.fillText(t,x,y);
+}
+
+function drawHud(){
+  // message banner
+  if(clock<msgTime){
+    const a=clamp((msgTime-clock)/0.5,0,1);
+    ctx.globalAlpha=a;
+    ctx.fillStyle="rgba(10,14,22,0.85)";
+    ctx.font="700 15px ui-monospace,monospace"; ctx.textAlign="center";
+    const w=ctx.measureText(msgText).width;
+    ctx.fillRect(VW/2-w/2-16,VH*0.14-20,w+32,32);
+    text(msgText,"center",VW/2,VH*0.14,15,coreTaken?"#ffd166":"#cfe3ff");
+    ctx.globalAlpha=1;
+  }
+  // top-left objective
+  ctx.fillStyle="rgba(10,14,22,0.7)";ctx.fillRect(14,14,300,30);
+  text("OBJECTIVE","left",24,33,11,"#7a8aa5");
+  text(coreTaken?"ESCAPE TO ELEVATOR":"STEAL THE QUANTUM CORE","left",95,33,12,"#cfe3ff");
+  // timer
+  if(coreTaken){
+    const t=Math.ceil(escapeTimer);
+    const col=t<=15?(Math.floor(clock*4)%2?"#ff4d3d":"#ff8a5c"):"#ffd166";
+    ctx.fillStyle="rgba(10,14,22,0.7)";ctx.fillRect(VW/2-70,14,140,42);
+    text("SELF-DESTRUCT","center",VW/2,30,10,"#7a8aa5");
+    text(String(t).padStart(2,"0"), "center", VW/2, 50, 24, col);
+  } else if(alarm){
+    ctx.fillStyle="rgba(40,8,8,0.75)";ctx.fillRect(VW/2-54,14,108,26);
+    text("⚠ ALARM","center",VW/2,32,13,"#ff6a5c");
+  }
+  // integrity
+  ctx.fillStyle="rgba(10,14,22,0.7)";ctx.fillRect(VW-176,14,162,30);
+  text("SUIT","right",VW-132,33,11,"#7a8aa5");
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=i<player.integrity?"#6fe3a8":"#232b3a";
+    ctx.beginPath();ctx.arc(VW-110+i*26,29,7,0,TAU);ctx.fill();
+  }
+  // stamina + dash
+  ctx.fillStyle="rgba(10,14,22,0.7)";ctx.fillRect(14,VH-32,150,18);
+  ctx.fillStyle="#232b3a";ctx.fillRect(20,VH-27,138,8);
+  ctx.fillStyle=player.stamina<25?"#ff8a5c":"#59b7ff";ctx.fillRect(20,VH-27,138*player.stamina/100,8);
+  const ready=player.dashCd<=0;
+  ctx.fillStyle=ready?"#7fd4ff":"#33415a";
+  text(ready?"DASH READY":"DASH","right",VW-24,VH-18,12,ready?"#7fd4ff":"#4a5a75");
+  // seed
+  text("SEED "+seed,"right",VW-14,VH-18,9,"#33415a",400);
+  // compass to objective
+  const target=coreTaken?{x:startRoom.cx*TILE+TILE/2,y:startRoom.cy*TILE+TILE/2}
+                        :{x:vaultRoom.cx*TILE+TILE/2,y:vaultRoom.cy*TILE+TILE/2};
+  const sx=target.x-cam.x, sy=target.y-cam.y;
+  if(sx<-20||sy<-20||sx>VW+20||sy>VH+20){
+    const a=Math.atan2(sy-VH/2,sx-VW/2);
+    const ex=VW/2+Math.cos(a)*(VW/2-46), ey=VH/2+Math.sin(a)*(VH/2-46);
+    const px=clamp(ex,36,VW-36), py=clamp(ey,52,VH-52);
+    ctx.save();ctx.translate(px,py);ctx.rotate(a);
+    ctx.fillStyle=coreTaken?"#6fe3a8":"#ffd166";
+    ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-7);ctx.lineTo(-4,0);ctx.lineTo(-8,7);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawTitle(){
+  overlay(0.62);
+  const pulse=0.6+0.4*Math.sin(clock*3);
+  text("C O R E   B R E A C H","center",VW/2,VH*0.32,44,"#cfe3ff");
+  text("a stealth escape", "center",VW/2,VH*0.32+30,14,"#ffd166");
+  text("Infiltrate. Lift the quantum core. Outrun the facility before it cooks itself off.",
+       "center",VW/2,VH*0.32+62,13,"#8fa2c0",400);
+  const lines=[
+    ["WASD / ARROWS","move"],["SHIFT","sprint (watch stamina)"],["SPACE","dash"],["ENTER","start"],["R","restart  ·  M  mute  ·  P  pause"]
+  ];
+  lines.forEach((l,i)=>{
+    text(l[0],"right",VW/2-16,VH*0.55+i*24,13,"#7fd4ff");
+    text(l[1],"left",VW/2+16,VH*0.55+i*24,13,"#8fa2c0",400);
+  });
+  ctx.globalAlpha=pulse;
+  text("▸ PRESS ENTER TO INFILTRATE ◂","center",VW/2,VH*0.82,16,"#ffd166");
+  ctx.globalAlpha=1;
+}
+
+function drawEnd(won){
+  overlay(0.72);
+  if(won){
+    const {time,integrity,quiet}=winStats;
+    const score=Math.round(time*2+integrity*15+(quiet?25:0));
+    const rank=score>=140?"S":score>=110?"A":score>=80?"B":"C";
+    text("E X F I L T R A T E D","center",VW/2,VH*0.3,40,"#6fe3a8");
+    text("Core secured. The facility did not.", "center",VW/2,VH*0.3+30,13,"#8fa2c0",400);
+    text(`ESCAPED WITH ${Math.ceil(time)}s TO SPARE`,"center",VW/2,VH*0.5,15,"#cfe3ff");
+    text(`SUIT INTEGRITY ${integrity}/3`,   "center",VW/2,VH*0.5+26,15,"#cfe3ff");
+    text(`CLEAN RUN BONUS ${quiet?"+25":"—"}`, "center",VW/2,VH*0.5+52,15,"#cfe3ff");
+    text(rank,"center",VW/2,VH*0.72,56,"#ffd166");
+    text(`SCORE ${score}`,"center",VW/2,VH*0.72+34,14,"#8fa2c0");
+  } else {
+    text("M I S S I O N   F A I L E D","center",VW/2,VH*0.34,40,"#ff5a4d");
+    text(loseReason,"center",VW/2,VH*0.34+32,14,"#8fa2c0",400);
+  }
+  const pulse=0.6+0.4*Math.sin(clock*3);
+  ctx.globalAlpha=pulse;
+  text("PRESS ENTER FOR A NEW FACILITY","center",VW/2,VH*0.88,14,"#ffd166");
+  ctx.globalAlpha=1;
+}
+
+// ---------- title guard simulation ----------
+function updateTitle(dt){
+  for(const g of guards){
+    if(g.wait>0){g.wait-=dt;continue;}
+    let target=nextOnPathLite(g);
+    if(!target){
+      const n=g.nb[Math.floor(Math.random()*g.nb.length)];
+      g.path=astar((g.x/TILE)|0,(g.y/TILE)|0,n.cx,n.cy);
+      target=nextOnPathLite(g);
+      if(!target)g.wait=1+Math.random();
+    }
+    if(target){
+      const dx=target.x-g.x,dy=target.y-g.y,d=Math.hypot(dx,dy);
+      if(d>1.5){g.x+=dx/d*70*dt;g.y+=dy/d*70*dt;g.face+=normAngle(Math.atan2(dy,dx)-g.face)*Math.min(1,dt*6);}
+    }
+  }
+  particles=particles.filter(p=>(p.life-=dt)>0);
+}
+function nextOnPathLite(g){
+  while(g.path&&g.path.length){
+    const w=g.path[0],wx=w.x*TILE+TILE/2,wy=w.y*TILE+TILE/2;
+    if(dist(g.x,g.y,wx,wy)<4){g.path.shift();continue;}
+    return{x:wx,y:wy};
+  }
+  return null;
+}
+
+// ---------- main loop ----------
+let last=performance.now();
+function frame(now){
+  const dt=Math.max(0,Math.min(0.05,(now-last)/1000)); last=now;
+  if(state==="title") updateTitle(dt);
+  else update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+newRun();
+requestAnimationFrame(frame);
+
+// debug hooks
+window.GAME={
+  get state(){return state;},
+  get coreTaken(){return coreTaken;},
+  get seed(){return seed;},
+  startRun, forceEscape,
+  get player(){return player;},
+  get escapeTimer(){return escapeTimer;}
+};
+</script>
+</body>
+</html>
