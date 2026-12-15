@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Lab</title>
+<meta name="description" content="Playable game experiments. Each one starts from a prompt handed to Claude; the prompt, the model and the reasoning effort are kept next to the result.">
+<style>
+  :root {
+    /* A quiet page around loud games: neutral surfaces, one accent, mono for the lab-notebook labels. */
+    --bg: #f5f3ee; --surface: #ffffff; --ink: #17171c; --muted: #625f58; --line: #dcd8ce; --accent: #8a5200; --on-accent: #ffffff;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --radius: 8px; --page: 1080px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1013; --surface: #17191e; --ink: #ecebe6; --muted: #a09d96; --line: #2b2e36; --accent: #f2b134; --on-accent: #17171c; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
+  a { color: inherit; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  .wrap { max-width: var(--page); margin: 0 auto; padding: 0 24px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--surface); padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+  .skip:focus { left: 8px; z-index: 2; }
+  .label { font: 600 12px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+
+  .top { border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font: 700 15px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; text-decoration: none; }
+  .brand i { width: 12px; height: 12px; background: var(--accent); box-shadow: 4px 4px 0 var(--line); }
+  .nav { display: flex; align-items: center; gap: 6px; }
+  .nav a, .nav span { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); font: 600 13px/1 var(--mono); text-decoration: none; }
+  .nav span { color: var(--muted); opacity: 0.45; }
+  .nav a:hover { border-color: var(--accent); color: var(--accent); }
+
+  main { padding: 48px 0 72px; }
+  h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.08; letter-spacing: -0.02em; text-wrap: balance; }
+  .lede { max-width: 62ch; margin: 16px 0 0; font-size: 18px; color: var(--muted); text-wrap: pretty; }
+
+  /* gallery: one row per experiment, newest first */
+  .log { list-style: none; margin: 40px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .entry { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: center; padding: 28px 0; border-bottom: 1px solid var(--line); }
+  .cover { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #05050b; border: 1px solid var(--line); border-radius: var(--radius); }
+  .entry h2 { margin: 6px 0 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.01em; }
+  .entry h2 a { text-decoration: none; }
+  .entry h2 a::after { content: ""; position: absolute; inset: 0; }          /* the whole row is the link */
+  .entry:hover h2 a { color: var(--accent); }
+  .entry:hover .cover { border-color: var(--accent); }
+  .entry p { margin: 8px 0 0; }
+  .excerpt { color: var(--muted); font-family: var(--serif); font-style: italic; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+  .chips li { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; font: 500 12px/1.5 var(--mono); color: var(--muted); white-space: nowrap; }
+  .empty { margin-top: 40px; padding: 32px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+
+  /* one experiment */
+  .back { display: inline-block; margin-bottom: 20px; font: 600 13px/1 var(--mono); color: var(--muted); text-decoration: none; }
+  .back:hover { color: var(--accent); }
+  .tagline { max-width: 60ch; margin: 12px 0 0; font-size: 18px; color: var(--muted); text-wrap: pretty; }
+  .player { margin-top: 28px; }
+  .screen { position: relative; display: block; aspect-ratio: 16 / 9; background: #05050b; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .screen iframe, .screen img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; object-fit: cover; }
+  .screen .go { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 22px; background: var(--accent); color: var(--on-accent); border-radius: 999px; font: 700 15px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+  .playbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .playbar a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .playbar a:hover { text-decoration: underline; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; margin-top: 48px; align-items: start; }
+  section + section { margin-top: 36px; }
+  h2.label { margin: 0 0 12px; }
+  .prompt { margin: 0; padding: 4px 0 4px 20px; border-left: 3px solid var(--accent); }
+  .prompt + .prompt { margin-top: 28px; border-left-color: var(--line); }
+  .prompt blockquote { margin: 0; font: 400 21px/1.45 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prompt.follow blockquote { font-size: 18px; }
+  .prompt .label { display: block; margin-bottom: 8px; }
+  .prompt p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 20px; }
+  .facts dt { font: 500 13px/1.7 var(--mono); color: var(--muted); }
+  .facts dd { margin: 0; overflow-wrap: anywhere; }
+  .facts code { font: 500 13px var(--mono); color: var(--muted); }
+  .prose p { margin: 0 0 12px; max-width: 68ch; text-wrap: pretty; }
+  .list { margin: 0; padding-left: 20px; }
+  .list li { margin: 0 0 8px; max-width: 68ch; }
+  .list li::marker { color: var(--muted); }
+  .pager { display: flex; justify-content: space-between; gap: 16px; margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
+  .pager a { max-width: 48%; text-decoration: none; }
+  .pager a:hover strong { color: var(--accent); }
+  .pager .label, .pager strong { display: block; }
+  .pager a:last-child { margin-left: auto; text-align: right; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 40px; font-size: 13px; color: var(--muted); }
+  footer code { font: 500 12px var(--mono); }
+
+  @media (max-width: 760px) {
+    main { padding: 32px 0 56px; }
+    .entry { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 24px 0; }
+    .entry h2 { font-size: 22px; }
+    .cols { grid-template-columns: minmax(0, 1fr); gap: 36px; margin-top: 36px; }
+    .prompt blockquote { font-size: 19px; }
+    .wrap { padding: 0 18px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#/"><i aria-hidden="true"></i>Game Lab</a>
+  <nav class="nav" id="nav" aria-label="Experiments"></nav>
+</div></header>
+<main id="main"><div class="wrap" id="view"><noscript><p>This page lists the experiments with JavaScript. Without it, open the folders under <code>experiments/</code> directly: each has an <code>index.html</code>.</p></noscript></div></main>
+<footer><div class="wrap">Add an experiment: put it in <code>experiments/NNN-name/</code> with an <code>experiment.json</code>, then run <code>node tools/build-index.js</code>.</div></footer>
+
+<script src="experiments.js"></script>
+<script>
+(() => {
+  'use strict';
+  const LAB = (window.GAME_LAB && window.GAME_LAB.experiments) || [];
+  const view = document.getElementById('view'), nav = document.getElementById('nav');
+
+  // el('a', { href, class }, 'text', childNode, ...): text always goes in as text, never as markup
+  function el(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const k in attrs || {}) { if (attrs[k] != null && attrs[k] !== false) n.setAttribute(k, attrs[k]); }
+    for (const kid of kids.flat(Infinity)) { if (kid != null && kid !== false) n.append(kid); }
+    return n;
+  }
+  const num = e => e.id.slice(0, 3);
+  const day = e => new Date(e.date + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+  const mins = e => e.prompts.reduce((a, p) => a + (p.minutes || 0), 0);
+  const link = e => '#/' + e.id;
+
+  function home() {
+    document.title = 'Game Lab';
+    nav.replaceChildren();
+    const rows = LAB.slice().reverse().map(e => el('li', { class: 'entry' },
+      el('img', { class: 'cover', src: e.dir + '/' + e.cover, alt: '', width: 1280, height: 720, loading: 'lazy' }),
+      el('div', null,
+        el('div', { class: 'label' }, num(e) + ' · ' + day(e)),
+        el('h2', null, el('a', { href: link(e) }, e.title)),
+        el('p', null, e.tagline),
+        el('p', { class: 'excerpt' }, '“' + e.prompts[0].text.replace(/\s+/g, ' ').trim() + '”'),
+        el('ul', { class: 'chips' },
+          el('li', null, e.model.name),
+          el('li', null, e.reasoning_effort + ' effort'),
+          e.prompts.length > 1 && el('li', null, plural(e.prompts.length - 1, 'follow-up'))))));
+    view.replaceChildren(
+      el('h1', null, 'Game ideas, built into something playable.'),
+      el('p', { class: 'lede' }, 'Each experiment starts from a prompt handed to Claude. The prompt, the model and the reasoning effort are kept next to the result, so the games double as a record of what the model could do.'),
+      LAB.length ? el('ul', { class: 'log' }, rows) : el('p', { class: 'empty' }, 'No experiments yet.'));
+  }
+
+  function detail(i) {
+    const e = LAB[i], older = LAB[i - 1], newer = LAB[i + 1], game = e.dir + '/' + e.play;
+    document.title = e.title + ' · Game Lab';
+    nav.replaceChildren(...(LAB.length < 2 ? [] : [
+      older ? el('a', { href: link(older), 'aria-label': 'Previous experiment: ' + older.title }, '← ' + num(older)) : el('span', { 'aria-hidden': 'true' }, '←'),
+      newer ? el('a', { href: link(newer), 'aria-label': 'Next experiment: ' + newer.title }, num(newer) + ' →') : el('span', { 'aria-hidden': 'true' }, '→')]));
+
+    // A phone gets the cover and a link to the game's own page: on-screen controls need the whole screen.
+    const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    const player = small
+      ? el('div', { class: 'player' },
+          el('a', { class: 'screen', href: game }, el('img', { src: e.dir + '/' + e.cover, alt: e.cover_alt || '', width: 1280, height: 720 }), el('span', { class: 'go' }, 'Play')),
+          el('div', { class: 'playbar' }, el('span', null, 'Opens full screen. Use the browser’s back button to return.')))
+      : el('div', { class: 'player' },
+          el('div', { class: 'screen' }, el('iframe', { src: game, title: e.title + ', playable', allow: 'fullscreen; gamepad; autoplay' })),
+          el('div', { class: 'playbar' }, el('span', null, 'Click inside the game to give it the keyboard.'), el('a', { href: game }, 'Open full screen ↗')));
+
+    const prompts = e.prompts.map((p, k) => el('figure', { class: 'prompt' + (k ? ' follow' : '') },
+      k ? el('span', { class: 'label' }, 'Follow-up ' + (e.prompts.length > 2 ? k : '')) : null,
+      el('blockquote', null, p.text),
+      p.minutes ? el('p', null, 'Claude worked for ' + plural(p.minutes, 'minute') + '.') : null,
+      p.result ? el('p', null, p.result) : null));
+
+    const facts = el('dl', { class: 'facts' },
+      el('dt', null, 'Model'), el('dd', null, e.model.name + ' ', el('code', null, e.model.id)),
+      el('dt', null, 'Effort'), el('dd', null, e.reasoning_effort),
+      el('dt', null, 'Date'), el('dd', null, day(e)),
+      e.harness && [el('dt', null, 'Harness'), el('dd', null, e.harness)],
+      el('dt', null, 'Prompts'), el('dd', null, plural(e.prompts.length, 'prompt') + (mins(e) ? ', ' + plural(mins(e), 'minute') + ' of work' : '')));
+
+    const listSection = (title, items) => items && items.length ? el('section', null, el('h2', { class: 'label' }, title), el('ul', { class: 'list' }, items.map(t => el('li', null, t)))) : null;
+
+    view.replaceChildren(
+      el('a', { class: 'back', href: '#/' }, '← All experiments'),
+      el('div', { class: 'label' }, 'Experiment ' + num(e) + ' · ' + day(e)),
+      el('h1', null, e.title),
+      el('p', { class: 'tagline' }, e.tagline),
+      player,
+      el('div', { class: 'cols' },
+        el('div', null,
+          el('section', null, el('h2', { class: 'label' }, e.prompts.length > 1 ? 'The prompt, and what came after' : 'The prompt'), prompts),
+          e.built && e.built.length ? el('section', { class: 'prose' }, el('h2', { class: 'label' }, 'What it built'), e.built.map(t => el('p', null, t))) : null),
+        el('div', null,
+          el('section', null, el('h2', { class: 'label' }, 'Run'), facts),
+          e.controls && e.controls.length ? el('section', null, el('h2', { class: 'label' }, 'Controls'), el('dl', { class: 'facts' }, e.controls.map(c => [el('dt', null, c.input), el('dd', null, c.how)]))) : null,
+          listSection('Checked by the model', e.checked),
+          listSection('Not checked', e.unchecked))),
+      (older || newer) ? el('nav', { class: 'pager', 'aria-label': 'Neighbouring experiments' },
+        older ? el('a', { href: link(older) }, el('span', { class: 'label' }, '← ' + num(older)), el('strong', null, older.title)) : null,
+        newer ? el('a', { href: link(newer) }, el('span', { class: 'label' }, num(newer) + ' →'), el('strong', null, newer.title)) : null) : null);
+  }
+
+  function route() {
+    const id = decodeURIComponent(location.hash.replace(/^#\/?/, '')), i = LAB.findIndex(e => e.id === id);
+    if (i >= 0) detail(i); else home();
+    scrollTo(0, 0);
+  }
+  addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
