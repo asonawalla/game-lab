@@ -1,6 +1,6 @@
 # Game Lab
 
-Game ideas, built into something playable. Each experiment starts from a prompt handed to Claude, and the prompt, the model and the reasoning effort are kept next to the result.
+Game ideas, built into something playable. Each experiment starts from a prompt handed to an AI model, and the prompt, the model and the reasoning effort are kept next to the result.
 
 ## Look at it
 
@@ -43,7 +43,7 @@ experiments/
 | `reasoning_effort` | yes | The effort setting of the session, e.g. `xhigh`. Write `unknown` if it cannot be established. |
 | `prompts` | yes | In order. The first entry is the original prompt; later entries are follow-ups that changed the game. Each has `text` (verbatim) and may have `minutes` (time from that prompt to the reply) and `result` (what the follow-up changed). |
 | `play`, `cover` | yes | File names inside the folder. |
-| `harness` | no | Where the model ran, e.g. `Claude Code`. |
+| `harness` | no | The tool the model ran in, e.g. `Claude Code` or `Codex`. |
 | `cover_alt` | no | Description of the cover image. |
 | `controls` | no | List of `{ "input": "...", "how": "..." }`. |
 | `built` | no | Paragraphs describing what was made. |

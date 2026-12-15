@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Game Lab</title>
-<meta name="description" content="Playable game experiments. Each one starts from a prompt handed to Claude; the prompt, the model and the reasoning effort are kept next to the result.">
+<meta name="description" content="Playable game experiments. Each one starts from a prompt handed to an AI model; the prompt, the model and the reasoning effort are kept next to the result.">
 <style>
   :root {
     /* A quiet page around loud games: neutral surfaces, one accent, mono for the lab-notebook labels. */
@@ -117,7 +117,7 @@
 <script>
 (() => {
   'use strict';
-  const LAB = (window.GAME_LAB && window.GAME_LAB.experiments) || [];
+  const LOADED = !!(window.GAME_LAB && Array.isArray(window.GAME_LAB.experiments)), LAB = LOADED ? window.GAME_LAB.experiments : [];
   const view = document.getElementById('view'), nav = document.getElementById('nav');
 
   // el('a', { href, class }, 'text', childNode, ...): text always goes in as text, never as markup
@@ -149,8 +149,10 @@
           e.prompts.length > 1 && el('li', null, plural(e.prompts.length - 1, 'follow-up'))))));
     view.replaceChildren(
       el('h1', null, 'Game ideas, built into something playable.'),
-      el('p', { class: 'lede' }, 'Each experiment starts from a prompt handed to Claude. The prompt, the model and the reasoning effort are kept next to the result, so the games double as a record of what the model could do.'),
-      LAB.length ? el('ul', { class: 'log' }, rows) : el('p', { class: 'empty' }, 'No experiments yet.'));
+      el('p', { class: 'lede' }, 'Each experiment starts from a prompt handed to an AI model. The prompt, the model and the reasoning effort are kept next to the result, so the games double as a record of what each model could do.'),
+      LAB.length ? el('ul', { class: 'log' }, rows)
+        : el('p', { class: 'empty' }, LOADED ? 'No experiments yet.'
+          : 'The list of experiments did not load. This page reads experiments.js and the experiments folder that sit next to it, and some file previews show a page without its neighbouring files. Open it in a web browser instead.'));
   }
 
   function detail(i) {
@@ -173,7 +175,7 @@
     const prompts = e.prompts.map((p, k) => el('figure', { class: 'prompt' + (k ? ' follow' : '') },
       k ? el('span', { class: 'label' }, 'Follow-up ' + (e.prompts.length > 2 ? k : '')) : null,
       el('blockquote', null, p.text),
-      p.minutes ? el('p', null, 'Claude worked for ' + plural(p.minutes, 'minute') + '.') : null,
+      p.minutes ? el('p', null, e.model.name + ' worked for ' + plural(p.minutes, 'minute') + '.') : null,
       p.result ? el('p', null, p.result) : null));
 
     const facts = el('dl', { class: 'facts' },
