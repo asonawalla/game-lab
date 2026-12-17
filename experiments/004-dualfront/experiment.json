@@ -1,0 +1,34 @@
+{
+  "id": "004-dualfront",
+  "title": "DUALFRONT",
+  "tagline": "Two gates, one warband. Watch the arrows and shift your defenses before the next wave hits.",
+  "date": "2026-12-14",
+  "model": { "name": "Qwen3.8 Flash Next", "id": "cassini-tf/Qwen3.8-Flash-Next" },
+  "reasoning_effort": "low",
+  "harness": "Oh My Pi in T3 Code, with TensorFold serving the model",
+  "prompts": [
+    {
+      "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+      "minutes": 76
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "A dashed blue Skylance targeting circle surrounds the pink boss on the east side of the battlefield in wave 5.",
+  "controls": [
+    { "input": "Touch or mouse", "how": "Drag a unit card onto the grid, or tap a card and then tap empty squares. Tap the card again to deselect it. Press GO to start the wave early and gain up to four energy." },
+    { "input": "Units", "how": "Drag a unit to move it or drop it on another unit to swap places. Press and hold, then release to sell." },
+    { "input": "Skylance", "how": "Drag the lightning bolt onto the field and release to strike enemies inside the circle." }
+  ],
+  "built": [
+    "Enemies cross the field to attack the opposite gate. If either gate falls, the run ends. Knights block a lane, archers cover nearby lanes and mages hit groups. You can move them even during a fight.",
+    "Between waves, pick one of three random upgrades. Bosses arrive on waves 5 and 10. Hold both gates through the tenth wave to unlock Endless for that run."
+  ],
+  "checked": [
+    "The original build used scripted WebKit playtests to check placement, swapping, selling and the transition from victory to Endless.",
+    "During integration, a scripted Chromium run placed units, chose upgrades and fired Skylance at the first boss on wave 5."
+  ],
+  "unchecked": [
+    "No physical iPhone playtest or listening test was recorded. The automated runs did not establish how long a person would take to finish."
+  ]
+}

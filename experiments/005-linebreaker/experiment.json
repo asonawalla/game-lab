@@ -1,0 +1,34 @@
+{
+  "id": "005-linebreaker",
+  "title": "LINEBREAKER",
+  "tagline": "Draw a path around the enemy line. Hold it in place with your infantry, then send the cavalry into its flank.",
+  "date": "2026-12-14",
+  "model": { "name": "Claude Fable 5.2", "id": "claude-fable-5-2" },
+  "reasoning_effort": "xhigh",
+  "harness": "Claude Code, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+      "minutes": 58
+    }
+  ],
+  "play": "dist/index.html",
+  "cover": "cover.png",
+  "cover_alt": "The blue and red LINEBREAKER title beside two armies facing each other across wooded hills on a gridded map.",
+  "controls": [
+    { "input": "Touch or mouse", "how": "Drag from a blue regiment to draw its route. Finish on a red regiment to attack. You can also select a regiment and tap its destination. Double-tap a regiment to halt it." },
+    { "input": "Touch", "how": "Draw two orders at once with two fingers. Draw a loop around several regiments to select them together." },
+    { "input": "Battle", "how": "Press Battle to begin. Pause to give orders while time stands still. Drag a power onto the map to spend ink. Space toggles pause and Esc opens the menu." }
+  ],
+  "built": [
+    "Choose a commander and fight five battles on a map printed in blue and red. A charge into the side or rear can send a regiment running and shake the morale of its neighbors.",
+    "Choose which enemy army to face on the way to the Red Marshal. Survivors keep their experience and some of their losses. Between battles you can recruit troops and pick up relics or refit the army."
+  ],
+  "checked": [
+    "During the original build, a bot played campaigns across all three difficulties. Browser checks covered victory, defeat, retries and simultaneous touch orders.",
+    "A fresh build matched the delivered page byte for byte. A scripted Chrome battle verified drawn routes, attack targets, orders during pause and the ink cost of Barrage."
+  ],
+  "unchecked": [
+    "The original tests used simulated touch. No physical iPhone playtest or listening test was recorded. The ten-minute estimate includes time for planning."
+  ]
+}

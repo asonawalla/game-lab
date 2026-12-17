@@ -1,0 +1,61 @@
+# Crownwake artwork
+
+Original game illustrations made with the built-in image generator. The packaged game includes compressed WebP copies.
+
+## harbors.png
+
+Create an ORIGINAL premium hand-painted 2D fantasy archipelago strategy video game TRANSPARENT SPRITE SHEET. A landscape 3:2 image, exactly SIX SEPARATE island sprites, arranged in a perfect 3-column by 2-row grid of equal square cells, on transparency. Absolutely NO text, no UI, no badges, no borders, no background. Each self-contained, complete island is centered in its own cell with 8 percent transparent margins on all sides, never overlapping or cropped. All six at precisely the same scale & angle. Isometric, high overhead three-quarter perspective about 36 degrees, like exceptional illustrated miniature tabletop dioramas. 
+Style: joyful, adventurous, impossibly charming and tactile, premium game production artwork. Gorgeous crisp 2D painted animation cel art, strong confident thin dark blue-brown ink outlines, chunkily exaggerated readable buildings and silhouettes, areas of clean bold shadow in cool blues, bright saturated jewel pigments, warm peach and golden sunlight from upper left catching the edges, painterly rock faces, highlights on leaves. Shape clarity at small game sprite sizes is essential. No photorealism or 3D render. Each small lush rocky island has a little scalloped oval base of chunky dark blue-gray coastal cliffs, sunlit sandstone ledges, vivid emerald tufts of grass and a few bushy tropical palms, a small brown timber landing pier jutting diagonally out, a thin ribbon of curling mint turquoise and white-capped sea foam lapping the rocks following the shore, no large pool or water beyond that. Transparent beyond the edge. Buildings occupy almost the full sprite, only a slim skirt of land. 
+Top row left: a grand fairytale royal harbor fortress of ivory stone with several different-height stout round towers, battlements, brilliant cobalt BLUE conical tiled rooftops, tall waving bright blue gold-trimmed pennant and hanging blue banners, handsome arched gate, warm orange lit windows, pier facing right. Iconic and impressive. 
+Top row middle: a matching rival's grand royal harbor fortress, mirrored a bit, ivory towers, brilliant scarlet RED tiled roofs, tall waving scarlet red gold-trimmed pennant and hanging red banners, orange lit windows, pier facing left.
+Top row right: a magnificent single tall white stone ornate LIGHTHOUSE with an oversized glowing golden-yellow lantern at top, brass gallery, extravagant golden crown-like roof, flanked by two little gold-roof keepers' cottages. 
+Bottom row left: a charming little neutral fishing port village with a cluster of three cottages with ochre orange clay tile gabled roofs, palms, wooden jetty.
+Bottom row middle: a jaunty large cream plaster windmill with a brown shingled cap, four pretty canvas blades set diagonally, a small attached half timbered cottage, palms, a dock with crates.
+Bottom row right: small abandoned coastal stone fort with chunky crenellated gray square tower with vines, arched door, a little shack, palms, dock.
+No ships or characters. Keep ample clear space between every sprite, allow all tips, flags, and water edges to be fully visible. Transparent background.
+
+## tide.png
+
+Full-bleed widescreen 16:10 landscape hand-painted BACKGROUND PLATE for an original premium 2D isometric tropical maritime strategy game. A gorgeous vast expanse of glittering blue open tropical SEA seen FROM HIGH ABOVE, looking down at 65 degrees, without horizon or sky. Clear azure blue water fills the entire image. Keep the central 82% completely clear for game pieces, a quiet midtone rich lapis to lagoon blue sea, with subtle layered underwater cloud shadows and gentle brushy light and shade showing depth. Beautiful, clear luminous cyan and lighter turquoise shallows only near the edges. Scatter a restrained few delicate very small horizontal arcs of foam, stylized little broken short pale horizontal wavelets and glancing bright sun glitter in little groups across the sea. Broad, calm graphic shapes. Rich jewel colors with beautiful blues; keep a deep saturated mid-dark CERULEAN BLUE at the center. 
+At ONLY the very outer edges frame the empty ocean asymmetrically with several tiny clusters of cropped, wild tropical cliff edges peeking INTO frame, with some sharp little gray-brown craggy rocks, jade palm fronds, dense emerald foliage, pale gold sand, seafoam, coral reefs dimly visible UNDER the clear shallows and a few ivory surf traces around their bases. Small bits of coastline cut off by the picture edge left upper corner, right edge, bottom-left corner and bottom right, each occupying no more than 7 to 10 percent of the width, small enough that it's mostly water. A single tiny outcrop in the lower right. The middle must be COMPLETELY OPEN OCEAN. 
+Exquisite 2D illustrated animation game art, sunny and adventurous warm afternoon lighting from the upper left, natural expressive ink lines and clean cel painted shadows on the rocks, hand-painted gouache, soft blended but richly colored water brush strokes and soft-edged darker pools. Bright and classy, subtle flecks of reflected sunlight. Readable tranquil negative space. NO focal objects in the ocean, no ships, NO land, reefs, or islands in the middle, no structures, no clouds, no characters, no animals, no paths, no grid, no graphic marks, no text, no border, no UI. The shot is pure gently rippling blue ocean water with some rocks at the very periphery.
+
+## fleet.png
+
+Transparent sprite sheet for an original polished hand-painted 2D archipelago strategy game. Wide 3:2 image. SIX SEPARATE ISOLATED cutout sprites arranged neatly on invisible 3 columns x 2 rows, identical square cells. Each sprite entirely visible with padding on all sides, each centered snugly within its own square cell, with clear empty space in between. Transparent background! No words, no labels, no text, no rectangles or UI or round frames. Luminous, cheerful adventure, expert 2D animation painted game art, crisp dark navy inked silhouette outlines, cel shading, rich lines, exaggerated chunky shapes, warm sunlight from upper left glancing off the edges, deep cool shadows, vibrant jewel colors. Readable at very small sizes, minimum fussy details.
+TOP ROW LEFT cell: a single miniature isometric charming wooden sailing brig with two beautifully billowing big COBALT BLUE square sails, tiny white & gold accent stripes, blue flag and a simple golden crown emblem painted on the large blue sail, bow pointing RIGHT. Brown hull with golden trim. Seen from a high three quarter side angle like a strategy board game unit. No crew, no water no wake.
+TOP ROW MIDDLE cell: matching mirror-image miniature sailing brig with two big billowing bright SCARLET RED square sails, tiny yellow & gold accents and a little red flag and golden sun emblem painted on the large red sail, bow pointing LEFT. Brown hull. Same angle. No water, no wake.
+TOP ROW RIGHT cell: a regal gleaming chunky ornate heraldic GOLD ANCHOR with a big golden royal crown sitting at its top. Beautiful gold metal with highlights, cool shadows, a few sapphire gems. Clean iconic silhouette like an epic game logo, fully frontal, symmetrical.
+BOTTOM ROW LEFT: An instantly readable magic power icon, a bold sweeping TURQUOISE MINT green gust of wind, three swooping tapered curved parallel lines curling up at the ends and a single dynamic brilliant white feather in the wind. Strong highlights. Compact.
+BOTTOM ROW MIDDLE: An instantly readable magic power icon, a radiant medieval kite shield in vivid sapphire blue enamel encircled by bright golden brass trim with a white silver four-pointed star crest on the front. 
+BOTTOM ROW RIGHT: An instantly readable magical tempest power icon of a large vivid YELLOW jagged lightning bolt edged in flaming orange emerging from a small dramatic purple thundercloud, purple sparks around it.
+All six are separate sprites on genuine transparent background. Keep every object completely within its own cell with ample padding, don't clip any part. Same visual weight on all six. No shadows outside the silhouettes.
+
+## captains.png
+
+Original high-quality 2D character portrait asset sheet for a hand-painted maritime fantasy strategy game for all ages. Square 1:1 image. Four separate beautiful bust portraits of four rival animal sailing captains with extraordinary personality arranged in a clean invisible 2x2 grid, one head and shoulders in each quadrant. Transparent background, NO frames, NO circles, NO text. Each face takes up most of its quadrant, perfectly centered, only a hint of the shoulders and coat collar, bottom edge of each bust rounded off naturally. Leave a clear margin around each hat, feather, ear and portrait. Never clip or touch the other sprites. 
+Top left: The player's charming, lovable but capable golden brown SEA OTTER first mate with a cream muzzle, little whiskers, warm chocolate eyes and confident grin, wearing an elaborate royal NAVY BLUE tricorne captain's hat with a sweeping white feather and tiny gold anchor insignia, bright blue admiral's coat with gold epaulets, cream ascot. Facing slightly to the right. 
+Top right: A rakish cunning orange RED FOX rival captain with white cheeks, one raised eyebrow, tousled fur, mischievous smirk, scarlet red pirate hat with gold trim and black feather, red coat. Facing slightly to the left.
+Bottom left: A cheeky navy-gray SHARK buccaneer captain with a very big toothy smile, a scar over one eye, gold hoop earring, a red bandanna tied on his forehead and a red coat. Facing slightly left.
+Bottom right: A regal intimidating deep plum purple OCTOPUS captain, tentacle curls as a magnificent mustache and beard, stern amber eyes with very expressive eyebrows, extravagant scarlet and black admiral hat with gold crown motif and an opulent red velvet high collar. Facing slightly left.
+Stylized larger-than-life expressive charismatic cartoon character design with crystal clear shapes at very small sizes. Premium game production value. Bright lively colors, beautiful highlights and clean sculptural cel-shading with crisp expressive dark navy ink outlines. Golden sunlight glancing from upper left, deep cool shadows. Exquisite hand-painted 2D animation stills. No legs, no hands, no props, no full bodies. No background at all, just cutout heads and collars with space between.
+
+## treasures.png
+
+Create an immaculate inventory sprite sheet of 12 separate little magical nautical treasures for a hand-painted maritime fantasy adventure strategy game. Wide 4:3 landscape image, transparent background. STRICT 4 columns × 3 rows in an invisible grid of equally sized square cells. Each cell contains just ONE object centered, fully visible with blank margins. NO overlap, NO lettering, no numbers, no labels, no boxes, no frames, no words or UI. Premium hand-painted 2D game icon style with strong chunky readable silhouettes at small sizes, fine dark navy inked outline around each shape, rich warm upper-left sunlight, crafted metal, wood, cloth, cool cel-shaded deep shadows, bright saturated colors and a bit of magical sparkle. All objects are of equal prominence, angled slightly in three-quarter view for dynamism.
+TOP row from left to right:
+1. A gleaming folded golden wing with white feather tips, symbol of speed.
+2. A beautiful round brass pocket compass with blue enamel face, white and scarlet needle.
+3. An open wooden treasure chest overflowing with gold coins.
+4. A bright scarlet captain's tricorne hat trimmed in gold with a white plume.
+MIDDLE row left to right:
+1. A small blazing amber ship lantern.
+2. A golden hourglass with aqua glowing sand.
+3. A chunky single purple lightning-shaped cut gemstone crackling with electricity.
+4. A beautifully carved round oak ship steering wheel with gold studs.
+BOTTOM row left to right:
+1. A luminous pearly lavender open seashell with a big bright pearl.
+2. A brown wooden barrel of supplies tied with golden rope.
+3. A bright blue sparkling potion in a glass orb bottle with a cork.
+4. A majestic golden royal crown with ruby jewels and a velvet base.
+A perfect grid of 4 by 3 icons in separate cells. Transparent everywhere outside of the treasure items and clear gaps between all items. No shadows cast on background.

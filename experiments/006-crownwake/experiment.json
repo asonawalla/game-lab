@@ -1,0 +1,35 @@
+{
+  "id": "006-crownwake",
+  "title": "CROWNWAKE",
+  "tagline": "A lighthouse burns one ship every second. Capture it, keep it supplied and win three of the five seas.",
+  "date": "2026-12-14",
+  "model": { "name": "GPT-6.3-Astra", "id": "gpt-6.3-astra" },
+  "reasoning_effort": "persistent",
+  "harness": "Codex, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+      "minutes": 67
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "Blue and red island castles face each other across Sunlit Strait. Dotted sailing routes link four ports to a golden lighthouse.",
+  "controls": [
+    { "input": "Touch or mouse", "how": "Drag from a blue island to a connected island, or select the two in turn. The first order starts the clock. Choose 50%, 75% or All to set the size of the fleet." },
+    { "input": "Fleets", "how": "Sweep across several blue islands before releasing at the destination to combine fleets. Use two fingers to send two fleets along different routes." },
+    { "input": "Powers", "how": "Tap Gale to speed up your ships. Drag Shield onto a blue port or lighthouse, or Storm onto a red or neutral island." },
+    { "input": "Planning", "how": "Open Pause and choose Plan orders to issue moves with the clock stopped. Undo orders or resume the battle from the top bar." }
+  ],
+  "built": [
+    "Each sea gives you 105 seconds to earn more light than your rival. Ports build ships, opposing fleets fight at sea and the final 25 seconds pay double. Later battles add treasure ports and lighthouses that take turns scoring.",
+    "Choose a relic between battles to change how your fleet fights. Play a new map on one of three difficulties, replay the same chart or try the daily voyage."
+  ],
+  "checked": [
+    "The original build went through three timed automated voyages lasting 9 minutes 26 seconds to 9 minutes 30 seconds. Browser tests covered touch gestures and changes in screen shape in WebKit and Chromium.",
+    "All 15 rules tests passed. The standalone page matched both a fresh build and the copy in the original ZIP. A scripted Chrome battle tested fleet orders, planning, undo, all three powers and lighthouse scoring."
+  ],
+  "unchecked": [
+    "Touch tests used browser emulation. The original runs did not establish how the game feels on a physical iPhone Duo. The gallery checks ran with audio muted."
+  ]
+}

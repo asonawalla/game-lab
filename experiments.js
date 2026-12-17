@@ -143,6 +143,151 @@ window.GAME_LAB = {
         "The original build is keyboard-only. No human playthrough or listening test was recorded."
       ],
       "dir": "experiments/003-core-breach"
+    },
+    {
+      "id": "004-dualfront",
+      "title": "DUALFRONT",
+      "tagline": "Two gates, one warband. Watch the arrows and shift your defenses before the next wave hits.",
+      "date": "2026-12-14",
+      "model": {
+        "name": "Qwen3.8 Flash Next",
+        "id": "cassini-tf/Qwen3.8-Flash-Next"
+      },
+      "reasoning_effort": "low",
+      "harness": "Oh My Pi in T3 Code, with TensorFold serving the model",
+      "prompts": [
+        {
+          "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+          "minutes": 76
+        }
+      ],
+      "play": "index.html",
+      "cover": "cover.png",
+      "cover_alt": "A dashed blue Skylance targeting circle surrounds the pink boss on the east side of the battlefield in wave 5.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Drag a unit card onto the grid, or tap a card and then tap empty squares. Tap the card again to deselect it. Press GO to start the wave early and gain up to four energy."
+        },
+        {
+          "input": "Units",
+          "how": "Drag a unit to move it or drop it on another unit to swap places. Press and hold, then release to sell."
+        },
+        {
+          "input": "Skylance",
+          "how": "Drag the lightning bolt onto the field and release to strike enemies inside the circle."
+        }
+      ],
+      "built": [
+        "Enemies cross the field to attack the opposite gate. If either gate falls, the run ends. Knights block a lane, archers cover nearby lanes and mages hit groups. You can move them even during a fight.",
+        "Between waves, pick one of three random upgrades. Bosses arrive on waves 5 and 10. Hold both gates through the tenth wave to unlock Endless for that run."
+      ],
+      "checked": [
+        "The original build used scripted WebKit playtests to check placement, swapping, selling and the transition from victory to Endless.",
+        "During integration, a scripted Chromium run placed units, chose upgrades and fired Skylance at the first boss on wave 5."
+      ],
+      "unchecked": [
+        "No physical iPhone playtest or listening test was recorded. The automated runs did not establish how long a person would take to finish."
+      ],
+      "dir": "experiments/004-dualfront"
+    },
+    {
+      "id": "005-linebreaker",
+      "title": "LINEBREAKER",
+      "tagline": "Draw a path around the enemy line. Hold it in place with your infantry, then send the cavalry into its flank.",
+      "date": "2026-12-14",
+      "model": {
+        "name": "Claude Fable 5.2",
+        "id": "claude-fable-5-2"
+      },
+      "reasoning_effort": "xhigh",
+      "harness": "Claude Code, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+          "minutes": 58
+        }
+      ],
+      "play": "dist/index.html",
+      "cover": "cover.png",
+      "cover_alt": "The blue and red LINEBREAKER title beside two armies facing each other across wooded hills on a gridded map.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Drag from a blue regiment to draw its route. Finish on a red regiment to attack. You can also select a regiment and tap its destination. Double-tap a regiment to halt it."
+        },
+        {
+          "input": "Touch",
+          "how": "Draw two orders at once with two fingers. Draw a loop around several regiments to select them together."
+        },
+        {
+          "input": "Battle",
+          "how": "Press Battle to begin. Pause to give orders while time stands still. Drag a power onto the map to spend ink. Space toggles pause and Esc opens the menu."
+        }
+      ],
+      "built": [
+        "Choose a commander and fight five battles on a map printed in blue and red. A charge into the side or rear can send a regiment running and shake the morale of its neighbors.",
+        "Choose which enemy army to face on the way to the Red Marshal. Survivors keep their experience and some of their losses. Between battles you can recruit troops and pick up relics or refit the army."
+      ],
+      "checked": [
+        "During the original build, a bot played campaigns across all three difficulties. Browser checks covered victory, defeat, retries and simultaneous touch orders.",
+        "A fresh build matched the delivered page byte for byte. A scripted Chrome battle verified drawn routes, attack targets, orders during pause and the ink cost of Barrage."
+      ],
+      "unchecked": [
+        "The original tests used simulated touch. No physical iPhone playtest or listening test was recorded. The ten-minute estimate includes time for planning."
+      ],
+      "dir": "experiments/005-linebreaker"
+    },
+    {
+      "id": "006-crownwake",
+      "title": "CROWNWAKE",
+      "tagline": "A lighthouse burns one ship every second. Capture it, keep it supplied and win three of the five seas.",
+      "date": "2026-12-14",
+      "model": {
+        "name": "GPT-6.3-Astra",
+        "id": "gpt-6.3-astra"
+      },
+      "reasoning_effort": "persistent",
+      "harness": "Codex, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I have an iPhone Duo and I really want to play a fun combat inspired strategy game that takes advantage of the big touch screen.  Can you please put something together that takes about 10 minutes, has a lot of replay value, and shows off your capabilities?  Keep iterating until you’re convinced it will be fun.",
+          "minutes": 67
+        }
+      ],
+      "play": "index.html",
+      "cover": "cover.png",
+      "cover_alt": "Blue and red island castles face each other across Sunlit Strait. Dotted sailing routes link four ports to a golden lighthouse.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Drag from a blue island to a connected island, or select the two in turn. The first order starts the clock. Choose 50%, 75% or All to set the size of the fleet."
+        },
+        {
+          "input": "Fleets",
+          "how": "Sweep across several blue islands before releasing at the destination to combine fleets. Use two fingers to send two fleets along different routes."
+        },
+        {
+          "input": "Powers",
+          "how": "Tap Gale to speed up your ships. Drag Shield onto a blue port or lighthouse, or Storm onto a red or neutral island."
+        },
+        {
+          "input": "Planning",
+          "how": "Open Pause and choose Plan orders to issue moves with the clock stopped. Undo orders or resume the battle from the top bar."
+        }
+      ],
+      "built": [
+        "Each sea gives you 105 seconds to earn more light than your rival. Ports build ships, opposing fleets fight at sea and the final 25 seconds pay double. Later battles add treasure ports and lighthouses that take turns scoring.",
+        "Choose a relic between battles to change how your fleet fights. Play a new map on one of three difficulties, replay the same chart or try the daily voyage."
+      ],
+      "checked": [
+        "The original build went through three timed automated voyages lasting 9 minutes 26 seconds to 9 minutes 30 seconds. Browser tests covered touch gestures and changes in screen shape in WebKit and Chromium.",
+        "All 15 rules tests passed. The standalone page matched both a fresh build and the copy in the original ZIP. A scripted Chrome battle tested fleet orders, planning, undo, all three powers and lighthouse scoring."
+      ],
+      "unchecked": [
+        "Touch tests used browser emulation. The original runs did not establish how the game feels on a physical iPhone Duo. The gallery checks ran with audio muted."
+      ],
+      "dir": "experiments/006-crownwake"
     }
   ]
 };
