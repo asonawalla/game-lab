@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102936">
+  <meta name="description" content="Pack ten barges at Rome’s imperial harbor in this short, illustrated cargo puzzle set in AD 120.">
+  <title>Portus · A Roman Harbor Puzzle</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23132d3a'/%3E%3Cpath d='M4 21H28L23 26H9ZM15 19V5Q8 9 9 18ZM17 6L26 19H17Z' fill='%23ffda83'/%3E%3C/svg%3E">
+  <style>/*STYLE*/</style>
+</head>
+<body>
+<div id="portus">
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <path id="coastline" d="{{COAST}}" fill-rule="evenodd"/>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></symbol>
+      <symbol id="i-ship" viewBox="0 0 32 32">
+        <path d="M16 3v18M15 4 7 7l8 1" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M14 8Q6 12 6.6 19Q10 17.5 14 19ZM18 7Q20 12 18 19Q22.5 17.6 27 19ZM2 19Q6 22 25 21L29 18Q28 23 23.8 25.2H8Q4.5 24 2 19" fill="currentColor" stroke="none"/>
+        <path d="M3 28q3-2 6.5 0 3.5 2 6.5 0 3.5-2 6.5 0 3.5 2 6.5 0" stroke-linecap="round" stroke-width="1.6"/>
+      </symbol>
+      <symbol id="i-mark" viewBox="0 0 72 60">
+        <g id="frond" fill="currentColor" stroke="none">
+          <path d="M43 56C9 51 1 24 16 6C3 25 13 49 44 54Z"/>
+          <path d="M13 13Q11 6 21 2Q20 9 13 13M10 21Q4 17 7 9Q12 13 10 21M10 27Q3 26 2 17Q9 20 10 27M12 35Q4 35 1 27Q8 28 12 35M17 42Q7 43 4 36Q12 35 17 42M23 48Q14 52 8 45Q17 43 23 48M31 52Q23 59 16 53Q21 50 31 52"/>
+          <path d="M10 23Q11 15 19 13Q17 20 10 23M11 31Q10 23 17 20Q17 27 11 31M14 38Q12 30 18 27Q19 33 14 38M20 45Q15 38 20 33Q23 39 20 45M27 50Q21 44 24 39Q29 44 27 50M35 53Q29 51 29 44Q35 46 35 53"/>
+        </g>
+        <use href="#frond" transform="translate(72) scale(-1 1)"/>
+        <use href="#i-ship" x="18" y="7" width="36" height="36"/>
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="7.5" fill="currentColor" stroke="none"/>
+        <path d="M16 2v3m0 22v3M2 16h3m22 0h3M6 6l2.4 2.4m15.2 15.2L26 26M6 26l2.4-2.4M23.6 8.4 26 6" stroke-width="2.3"/>
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 3 2 4v15c3-1 7 0 10 2 3-2 7-3 10-2V4c-3-1-7 0-10 2Zm0 0v15"/><path d="M5 8q2-.1 4 1M5 12q2-.1 4 1m6-4q2-1.1 4-1m-4 5q2-1.1 4-1" stroke-width="1.4"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+      <symbol id="i-quiet" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="m16 9 6 6m-6 0 6-6"/></symbol>
+      <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8.8 9a3.25 3.25 0 1 1 5 2.7Q12 12.7 12 14"/><circle cx="12" cy="17.4" r="1.15" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1-.4 6"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M4 10h9c6 0 8 3 8 9"/></symbol>
+      <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 4v6h-6M20 9A9 9 0 1 0 17.5 19"/><path d="m12 8 4 4-4 4-4-4z" fill="currentColor" stroke-width=".5"/></symbol>
+      <symbol id="i-hint" viewBox="0 0 24 24"><path d="M9 17c0-5-4-4-4-9a7 7 0 1 1 14 0c0 5-4 4-4 9zM9 20h6m-4 2.5h2M12 17v-6m-2-2 2 2 2-2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11" stroke-width="3"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M13 4h7v7m-9 2 9-9m-11 1H4v15h15v-5"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    </defs>
+  </svg>
+  <div class="harbor" aria-hidden="true"></div>
+  <header class="hud">
+    <div class="hud-inner">
+      <div class="identity">
+        <svg class="emblem icon" aria-hidden="true"><use href="#i-mark"/></svg>
+        <h1>Portus</h1>
+        <span class="date">AD 120</span>
+      </div>
+      <div class="calendar">
+        <div class="day-text"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span id="day"></span></div>
+        <div class="track" aria-hidden="true" id="track"></div>
+      </div>
+      <div class="utility">
+        <span class="total" title="Best coin scores across all deliveries">
+          <span aria-hidden="true" class="sprite s6"></span><span id="total"></span>
+        </span>
+        <button id="journal" class="hud-btn" aria-label="Journal" title="Journal (J)"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Journal</span></button>
+        <button id="sound" class="hud-btn" aria-label="Sound effects"></button>
+        <button id="help" class="hud-btn" aria-label="How to play" title="How to play (?)"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main id="table" aria-label="Load the river barge">
+    <div class="board-side">
+      <div id="barge">
+        <svg class="wake" viewBox="0 0 1000 590" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M-4 250q-4 19 0 32M-2 390q4 72 60 126M86 546q34 23 73 28M251 584h21m19 0h36m162 0h42M630 583h76M797 562q40-13 65-42M947 407q24-37 45-85M996 280q-8-23-18-37"/>
+          <path stroke-width="2" opacity=".58" d="M14 464l14 23m62 64q38 27 82 34M340 589h34m318 0h34M872 525l30-32M976 380l21-41"/>
+        </svg>
+        <div class="hull" aria-hidden="true"></div>
+        <div id="deck" role="grid" aria-label="Barge deck" aria-describedby="deck-guide" aria-rowcount="4" aria-colcount="6"></div>
+        <div id="stowed" aria-hidden="true"></div>
+        <div id="ghost" aria-hidden="true"></div>
+      </div>
+      <div class="actions" role="group" aria-label="Cargo actions">
+        <button id="undo" title="Undo (Z)"><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg>Undo</button>
+        <button id="rotate" title="Rotate selected load (R)"><svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg>Rotate</button>
+        <button id="hint" title="Show a hint (H)"></button>
+        <button id="reset" title="Return all cargo to the quay"><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset</button>
+      </div>
+    </div>
+    <section class="manifest" aria-labelledby="mission">
+      <h2 id="mission"></h2>
+      <div class="manifest-body">
+        <div class="instruction" id="instruction"></div>
+        <div id="quay" role="group" aria-label="Cargo waiting at the quay"></div>
+        <button id="sail" class="sail" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-ship"/></svg>
+          <span id="sail-text">Set sail</span>
+          <span id="counter"></span>
+        </button>
+      </div>
+    </section>
+  </main>
+  <div id="in-hand" aria-hidden="true" hidden></div>
+  <div id="toast" hidden></div>
+  <p id="deck-guide" class="sr-only">Choose cargo with number keys 1 through 6. Use arrow keys to move it, R to rotate, Enter to place or lift. Press H twice for a suggested move, Z to undo or S to set sail.</p>
+  <div role="status" aria-live="polite" aria-atomic="true" class="sr-only" id="live"></div>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <noscript>Portus is an offline puzzle game. Enable JavaScript to play.</noscript>
+</div>
+<script>
+'use strict'
+;(() => {
+//GAME
+})()
+</script>
+<!--LICENSES-->
+</body>
+</html>

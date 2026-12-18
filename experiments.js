@@ -288,6 +288,56 @@ window.GAME_LAB = {
         "Touch tests used browser emulation. The original runs did not establish how the game feels on a physical iPhone Duo. The gallery checks ran with audio muted."
       ],
       "dir": "experiments/006-crownwake"
+    },
+    {
+      "id": "007-portus",
+      "title": "Portus",
+      "tagline": "A baker in Rome needs her wheat. Can you fit it on a barge already carrying wine, olive oil and salt fish?",
+      "date": "2026-12-18",
+      "model": {
+        "name": "GPT-6.3-Astra",
+        "id": "gpt-6.3-astra"
+      },
+      "reasoning_effort": "persistent",
+      "harness": "Codex, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I want you to build me a short, 10 minute game that's both enjoyable and engaging.  The premise should be something that teaches me a little bit about the roman empire.\n\nBe mindful of the resources you use on this machine and try not to crash it",
+          "minutes": 51
+        }
+      ],
+      "play": "index.html",
+      "cover": "cover.png",
+      "cover_alt": "A wooden barge in a Roman harbor carries jars of wine and oil and baskets of fish. A gold coin marks a gap where four sacks of grain could fit.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Drag cargo onto the deck, or tap a load and then a square. Tap the same load twice to rotate it. Tap cargo on deck to lift it."
+        },
+        {
+          "input": "Keyboard",
+          "how": "Choose a load with 1–6, move with the arrows and press R to rotate. Enter places or lifts it. Z undoes a move and S sets sail."
+        },
+        {
+          "input": "Hints",
+          "how": "Hint shows one move toward all three coins. Apply makes that move. On the keyboard, press H once for a hint and again to apply it."
+        }
+      ],
+      "built": [
+        "Spend ten days on the docks at Portus in AD 120. Pack each day's cargo around the mooring posts and cover three coins for a perfect delivery. On the last day, every square on the barge counts.",
+        "A captain, a merchant, a clerk and a baker tell you how Rome got its supplies. Their stories hold clues to five questions. Earn a wax seal for each correct answer, then open the journal to trace trade routes, read the historical sources or replay a delivery.",
+        "The untimed campaign is designed for about ten minutes. The illustrations, fonts, puzzles and sound effects fit in one offline HTML file."
+      ],
+      "checked": [
+        "Every puzzle has a three-coin solution. The hint system passed 10,208 checks across 2,000 sample boards, including dead ends.",
+        "Scripted Chromium runs finished all ten days on desktop and with simulated touch. Tests covered rotating, undoing, repacking, saving, recovering a damaged save and replaying a missed question.",
+        "The layout was checked at 36 screen sizes. Both the standalone game and the compact edition matched fresh builds byte for byte.",
+        "The first shipment reached Rome through the gallery’s desktop player and its mobile Play link."
+      ],
+      "unchecked": [
+        "The ten-minute target still needs a human playtest. The model did not try Safari, play on a physical phone or listen to the sound effects."
+      ],
+      "dir": "experiments/007-portus"
     }
   ]
 };
