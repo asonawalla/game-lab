@@ -1,0 +1,36 @@
+{
+  "id": "008-starfisher",
+  "title": "Starfisher",
+  "tagline": "The stars have fallen into the sea. A cat with a fishing rod has ten minutes to put them back.",
+  "date": "2026-12-18",
+  "model": { "name": "GPT-6.3-Astra", "id": "gpt-6.3-astra" },
+  "reasoning_effort": "persistent",
+  "harness": "Codex, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I want you to design a short, 10 minute game that is most likely to delight me.\n\nBe mindful of the available resources on this computer while working",
+      "minutes": 44
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "The Starfisher title screen. An orange cat in a turquoise scarf fishes from a red boat at sunset. A lighthouse stands across the bay.",
+  "controls": [
+    { "input": "Mouse or touch", "how": "Click in the water to cast, or drag to aim and release. Aim again each time the star stops. Release above the water to cancel a drag." },
+    { "input": "Keyboard", "how": "Left and Right or A and D turn the aim. Hold Shift for fine adjustments. Up and Down select a fish. Space or Enter casts." },
+    { "input": "On board", "how": "P or Escape pauses, L opens the catch log and M mutes the sound. Try petting the cat on the title screen." }
+  ],
+  "built": [
+    "A voice on the radio needs a trail of stars to find the way home. Cast a star through schools of fish, bounce it off the seabed and aim twice more. The line reels itself in, so a well-placed last shot can catch a whole school on the way back.",
+    "Fish for two minutes in each of five seas. Light a constellation to draw out a crowned fish, then try to double the goal for a golden sky. The clock stops while you read the catch log or choose a charm for the next stretch.",
+    "The pixel art, music and all 17 kinds of fish fit in one offline HTML file. At dawn you can save a postcard of your trip."
+  ],
+  "checked": [
+    "The rules tests covered 2,000 trajectories, including bank shots and portals. All 16 charm combinations completed five two-minute rounds.",
+    "Scripted Chromium runs used a virtual clock to play through all five seas, save a PNG postcard and start another trip. Separate checks covered keyboard controls, simulated touch, rotation during a cast, pause and local saves.",
+    "Both HTML editions matched fresh builds byte for byte. Starfisher launched from the gallery’s desktop player and mobile Play link."
+  ],
+  "unchecked": [
+    "No human playtest measured the pace of a full trip. The model did not listen to the soundtrack, try Safari or play on a physical phone."
+  ]
+}

@@ -1,0 +1,7 @@
+html,body {margin:0; width:100%; height:100%; overflow:hidden; background:#0b0c22}
+body {display:grid; place-items:center}
+#game {
+  width:min(100%, 211.11vh); height:min(100%, 181.81vw);
+  width:min(100%, 211.11dvh); height:min(100%, 181.81vw);
+}
+#game:fullscreen {width:100%;height:100%;background:#0b0c22}
