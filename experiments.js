@@ -387,6 +387,61 @@ window.GAME_LAB = {
         "No human playtest measured the pace of a full trip. The model did not listen to the soundtrack, try Safari or play on a physical phone."
       ],
       "dir": "experiments/008-starfisher"
+    },
+    {
+      "id": "009-thatll-do",
+      "title": "That'll Do",
+      "tagline": "A sheepdog trial on a patchwork quilt. You are the dog, and the sheep say they've finished.",
+      "date": "2026-12-17",
+      "model": {
+        "name": "Claude Opus 5.5",
+        "id": "claude-opus-5-5"
+      },
+      "reasoning_effort": "max",
+      "harness": "Claude Code, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I want you to design a short, 10 minute game that is most likely to delight me."
+        },
+        {
+          "text": "pls continue",
+          "minutes": 21,
+          "result": "Sent after an interruption, about 26 hours into the first prompt. That time includes long stretches when the model was waiting for approvals or the computer was asleep. The last changes let Joyce's questions on the bridge be heard in full even if you answer early, and put the tested version online."
+        }
+      ],
+      "play": "index.html",
+      "cover": "cover.png",
+      "cover_alt": "A patchwork quilt of green fields with THAT'LL DO across it in large stuffed letters. A black and white felt sheepdog runs towards a crowd of woolly sheep, some in hats, scarves or glasses. One sheep with a green rosette sits apart, near a red gate.",
+      "controls": [
+        {
+          "input": "Touch",
+          "how": "Drag to run, let go to lie down, tap to bark."
+        },
+        {
+          "input": "Mouse",
+          "how": "Move to run, stop to lie down, click to bark."
+        },
+        {
+          "input": "Keyboard",
+          "how": "Arrow keys to run, Space to bark, M to mute."
+        }
+      ],
+      "built": [
+        "Herd 24 sheep through eight stitched fields while two radio commentators describe the day. Pauline repeats whatever the sheep tell her. Idris counts them. The sheep have bad habits, such as asking permission for every step or announcing that they've finished.",
+        "The same three controls, run, lie down and bark, get a new job in each place. Every sheep that jumps a gate sings one note of All Through the Night, a Welsh tune first printed in 1784.",
+        "It is one offline HTML file. The cloth, animals, music and sound effects are all made by code. Play again for a second day with different excuses."
+      ],
+      "checked": [
+        "Six kinds of simulated player, from careful to nearly idle, each finished the first and second day without errors or dead ends. Most runs took 9 to 11 minutes; careless ones took up to about 13.",
+        "Scripted Chromium runs checked simulated touch on three screen shapes. Earlier builds were also checked with a mouse and keyboard, and for closing the page halfway and carrying on later.",
+        "Six AI agents played earlier builds through the screen alone, and their complaints led to changes. The saved page matches a fresh build from the source byte for byte."
+      ],
+      "unchecked": [
+        "No human playtest measured the pace or difficulty before delivery. The model never heard the sound.",
+        "It was not tried in Firefox or on a physical phone. Only an earlier build ran in Safari's engine, on a Mac.",
+        "A last round of bug reading and two more AI playtests were stopped before they reported."
+      ],
+      "dir": "experiments/009-thatll-do"
     }
   ]
 };

@@ -1,0 +1,6 @@
+// Cost of the bed pull-back, part by part, at a few moments of the shot. node tools/costbed.mjs [html] [shape] [b,b,b]
+import { spawn } from 'node:child_process';
+const [html = 'dist/night.html', shape = 'duo', at = '3,7,12'] = process.argv.slice(2);
+const off = (n, f) => `${n}=const o=${f};${f}=()=>{};return()=>{${f}=o}`;
+const parts = [off('under', 'Bed.under'), off('hill', 'Bed.hill'), off('over', 'Bed.over'), off('light', 'Bed.light'), off('feet', 'Bed.feet'), off('sleeper', 'Bed.sleeper'), off('quilt', 'World.draw'), 'sheep=const o=G.p.hideSheep;G.p.hideSheep=true;return()=>{G.p.hideSheep=o}', 'smooth high=const d=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"imageSmoothingQuality");Object.defineProperty(CanvasRenderingContext2D.prototype,"imageSmoothingQuality",{set(){},get(){return"low"},configurable:true});return()=>Object.defineProperty(CanvasRenderingContext2D.prototype,"imageSmoothingQuality",d)'].join(';;');
+for (const t of at.split(',')) await new Promise(r => { console.log(`\n-- ${shape}, ${t} s into the shot`); const c = spawn(process.execPath, ['tools/cost.mjs', html, 'night&from=bed', shape, `G.N.b=${t};for(let i=0;i<9;i++)G.tick(.016)`, parts], { stdio: 'inherit' }); c.on('close', r); });
