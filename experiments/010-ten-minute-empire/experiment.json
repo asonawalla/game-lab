@@ -1,0 +1,38 @@
+{
+  "id": "010-ten-minute-empire",
+  "title": "Ten-minute empire",
+  "tagline": "You are every emperor of Rome, one second is one year, and every invasion comes when it really came.",
+  "date": "2026-12-17",
+  "model": { "name": "Claude Opus 5.5", "id": "claude-opus-5-5" },
+  "reasoning_effort": "max",
+  "harness": "Claude Code, running in T3 Code",
+  "prompts": [
+    {
+      "text": "I want you to build me a short, 10 minute game that's both enjoyable and engaging.  The premise should be something that teaches me a little bit about the roman empire.",
+      "minutes": 1136
+    }
+  ],
+  "play": "index.html",
+  "cover": "cover.png",
+  "cover_alt": "A floor mosaic of Europe and the Mediterranean. The Roman lands are red stones, the sea is teal and the rest is pale grey. A panel at the top right says Ten-minute empire, with a button to begin in 27 BC.",
+  "controls": [
+    { "input": "Mouse or touch", "how": "Drag armies between lands; linger over a land to bring more. Click or tap a land to raise armies, build walls or build a town." },
+    { "input": "Keyboard", "how": "Space or P to pause; orders still work. With a land chosen: C to call an army, A to raise one, W for walls, T for a town. M to thin the silver." }
+  ],
+  "built": [
+    "Hold 15 lands together from 27 BC to AD 476 while 77 real attacks and revolts arrive in their real years. A shield's number is its strength, and an attack with a bigger number raids the land or takes it.",
+    "Each of the 58 emperors changes a rule. Too many armies in one land crown their general, who marches on Rome. Thinning the silver brings quick gold and rising prices. Ten decisions stop the clock, then tell what really happened.",
+    "The ending sets your map beside the real one, which had 6 of the 15 lands left, and says what is real, what is made up and what is arguable.",
+    "Plain JavaScript with no build step. The mosaic, coins, music and sounds are made by code. The two typefaces load from Google Fonts, with fallbacks when offline."
+  ],
+  "checked": [
+    "Simulated players finished whole games: casual ones ended with about 6 lands and good ones with about 12.",
+    "Scripted Chromium runs checked mouse, keyboard and simulated touch, pausing, saving and resuming, light and dark themes, and window sizes from small phones to 1920 x 1080.",
+    "AI agents played whole games through the real page in three rounds of review, and their complaints led to changes. The history was fact-checked by AI agents."
+  ],
+  "unchecked": [
+    "No human playtest before delivery. The model never heard the sound.",
+    "It was not tried in Safari, in Firefox or on a physical phone.",
+    "The last review of the history, including the lines changed late, was done from the model's memory, without looking up sources."
+  ]
+}

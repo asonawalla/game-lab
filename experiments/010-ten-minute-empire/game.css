@@ -1,0 +1,452 @@
+/* White marble with red-painted letters by day, basalt by night. The floor colours are in floor.js. */
+:root {
+  color-scheme: light dark;
+  --slab: light-dark(#f5f4f1, #211e22);
+  --slab2: light-dark(#e7e5e0, #2f2a31);
+  --ink: light-dark(#231a1f, #f3eee6);
+  --soft: light-dark(#65595f, #b9aeb3);
+  --red: light-dark(#a51c37, #ee6f82);
+  --line: light-dark(#cdc8c1, #4a424b);
+  --rome: #a51c37;
+  --sun: #ffc72e;
+  --iron: #17131a;
+  --ivory: #fbf7ee;
+  --sea: #12606f;
+  --caps: Cinzel, "Trajan Pro", "Times New Roman", serif;
+  --text: "Alegreya Sans", "Gill Sans", "Trebuchet MS", sans-serif;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100%; margin: 0 }
+body { background: var(--slab); color: var(--ink); font: 500 17px/1.4 var(--text); font-variant-numeric: lining-nums tabular-nums; overflow: hidden; -webkit-text-size-adjust: 100% }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation }
+:focus-visible { outline: 3px solid light-dark(#17131a, #ffc72e); outline-offset: 2px }
+[hidden] { display: none !important }
+p { margin: 0 }
+kbd { margin-left: 8px; padding: 0 5px 1px; border: 1px solid; border-radius: 4px; font: 700 13px/1 var(--text); opacity: .85 }
+#top, #desk { touch-action: pan-y }
+
+#game { height: 100%; display: grid; grid-template: "top top" 84px "map desk" minmax(0, 1fr) / minmax(0, 1fr) 320px; position: relative }
+
+/* ---- the top slab: year, emperor, and the road ahead ---- */
+#top { grid-area: top; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 22px; padding: 0 14px 0 20px; background: var(--slab); border-bottom: 6px solid var(--rome); border-image: repeating-linear-gradient(90deg, var(--rome) 0 7px, var(--iron) 7px 8px, #d8626f 8px 14px, var(--iron) 14px 15px, var(--rome) 15px 22px, var(--iron) 22px 23px, #f1d9a0 23px 29px, var(--iron) 29px 30px) 6 }
+#year { font: 800 34px/1 var(--caps); color: var(--red); white-space: nowrap; min-width: 136px }
+#year span { font-size: 18px; font-weight: 600 }
+#reign { display: flex; align-items: center; gap: 11px; width: 270px }
+#face { flex: none; width: 56px; height: 56px }
+#face svg { display: block }
+#face.flip svg { animation: flip .5s ease-out }
+#who { display: block; font: 600 17px/1.15 var(--caps) }
+#rule { display: block; font-size: 16px; line-height: 1.2; color: var(--soft) }
+#rule.new { animation: glow 2.6s ease-out }
+#tools { display: flex; gap: 6px }
+#tools button { width: 44px; height: 44px; display: grid; place-items: center; background: none; border: 0; border-radius: 8px }
+#tools button[aria-pressed=true] { background: var(--sun); color: var(--iron) }
+
+#strip, #reign { cursor: help }
+#strip { position: relative; height: 66px; overflow: hidden; border-radius: 4px; background: var(--slab2) }
+#track { position: absolute; inset: 0 auto 0 0; will-change: transform }
+#track .seg { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line); overflow: hidden; padding: 4px 0 0 4px; display: flex; gap: 5px; white-space: nowrap; font-size: 14px; line-height: 26px }
+#track .seg.thin { padding-left: 0; justify-content: center }
+#track .seg svg { flex: none }
+#track .spear { position: absolute; bottom: 0; width: 3px; background: var(--ink); clip-path: polygon(50% 0, 100% 9px, 67% 9px, 67% 100%, 33% 100%, 33% 9px, 0 9px); width: 7px; margin-left: -3px }
+#track .spear.big { background: var(--red) }
+#track .vote { position: absolute; bottom: 4px; width: 10px; height: 10px; margin-left: -5px; background: var(--sun); border: 1.5px solid var(--iron); rotate: 45deg }
+#needle { position: absolute; left: 12%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--rome); box-shadow: -200px 0 0 200px color-mix(in srgb, var(--slab) 62%, transparent) }
+
+#tip { position: absolute; z-index: 4; top: 84px; max-width: min(430px, calc(100% - 16px)); padding: 9px 14px 10px; background: var(--iron); color: var(--ivory); border-radius: 0 0 8px 8px; font-size: 16px; line-height: 1.32; pointer-events: none }
+
+/* ---- the map ---- */
+#map { grid-area: map; position: relative; overflow: hidden; background: #2b2529; touch-action: none; user-select: none; -webkit-user-select: none }
+#map canvas { position: absolute; inset: 0 }
+#fx { pointer-events: none }
+#lands, #foes { position: absolute; inset: 0; pointer-events: none; isolation: isolate }
+
+.land { position: absolute; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; touch-action: none; outline: 0 }
+.land .shield, .land .tower { z-index: 1 }
+.land .shield { position: absolute; left: -19px; top: -22px; width: 38px; height: 42px; display: grid; place-items: center; isolation: isolate; font: 800 24px/1 var(--text); font-variant-numeric: lining-nums tabular-nums; color: var(--iron); background: var(--ivory); border: 2.5px solid var(--iron); border-radius: 7px 7px 17px 17px; transition: transform .16s, background .16s }
+.land .tower { position: absolute; left: -19px; top: -31px; width: 38px; height: 10px; display: none; background: linear-gradient(90deg, var(--ivory) 100%, transparent) 2.5px 5px / 33px 5px no-repeat, repeating-linear-gradient(90deg, var(--iron) 0 2px, var(--ivory) 2px 8px, var(--iron) 8px 10px, transparent 10px 14px) }
+.land[data-walls="1"] .tower, .land[data-walls="2"] .tower, .land[data-walls="3"] .tower { display: block }
+.land[data-walls="2"] .shield, .land[data-walls="3"] .shield { box-shadow: 0 0 0 3px var(--ivory), 0 0 0 5px var(--iron) }
+.land[data-walls="2"] .tower, .land[data-walls="3"] .tower { top: -36px }
+.land .flags { position: absolute; left: -40px; width: 80px; top: 23px; display: flex; justify-content: center; gap: 1px; height: 15px }
+.land .flags i { width: 11px; height: 14px; background: var(--rome); border: 1.5px solid var(--ivory); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%) }
+.land .name { position: absolute; left: calc(-80px + var(--nudge, 0px)); width: 160px; top: 36px; text-align: center; font: 700 15px/1.1 var(--text); color: var(--ivory); text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 3px #000, 0 0 6px #000; pointer-events: none }
+.land .crown { position: absolute; left: -15px; top: -46px; width: 30px; height: 22px; color: var(--sun); display: none; filter: none }
+.land.proud .crown { display: block; animation: hop .7s infinite alternate ease-in-out }
+.land.picked .shield { transform: scale(1.16); box-shadow: 0 0 0 4px var(--sun) }
+.land:focus-visible .shield { box-shadow: 0 0 0 4px var(--sun) }
+.land.aim .shield { transform: scale(1.22); background: var(--sun) }
+.land.danger .shield { background: var(--sun); animation: alarm .62s infinite alternate ease-in-out }
+.land.safe .shield { background: #bfe8d5 }
+.land.wild .shield { width: 32px; height: 32px; left: -16px; top: -16px; border-radius: 50%; border: 2px dashed var(--iron); background: #ffffffcc; font-size: 19px }
+.land.wild .flags { top: 19px }
+.land.wild .name { top: 32px }
+.land.up .name { top: -52px }
+.land.far { visibility: hidden }
+.land.far.once .name { visibility: visible; opacity: .62 }
+.land.free:not(.danger) .shield { background: #b7adbd }
+.land.hit .shield { animation: shake .4s }
+.land.enough .shield { background: #bfe8d5 }
+.land .fish { position: absolute; left: 24px; top: -10px; width: 22px; height: 12px; display: none }
+.land.faith .fish { display: block; animation: swim .7s ease-out }
+.land.wild .fish { left: 19px; top: -6px }
+.land[data-health="2"] .shield::after, .land[data-health="1"] .shield::after { content: ""; position: absolute; z-index: -1; inset: -2px; background: var(--iron); opacity: .5; clip-path: polygon(62% 0, 70% 0, 60% 22%, 71% 31%, 59% 52%, 55% 50%, 64% 33%, 53% 24%) }
+.land[data-health="1"] .shield::after { clip-path: polygon(62% 0, 70% 0, 60% 22%, 71% 31%, 59% 52%, 64% 66%, 50% 100%, 47% 98%, 58% 67%, 54% 51%, 64% 33%, 53% 24%, 62% 0, 0 55%, 0 62%, 18% 68%, 27% 60%, 38% 72%, 36% 64%, 27% 55%, 17% 62%, 0 55%) }
+
+.foe { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform }
+.foe b { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font: 800 23px/1 var(--text); font-variant-numeric: lining-nums tabular-nums; color: #fff; background: radial-gradient(circle closest-side, var(--iron) 78%, transparent 80%), conic-gradient(var(--sun) calc(var(--p) * 1turn), #57505a 0) }
+.foe.own b { background: radial-gradient(circle closest-side, #6a1e86 78%, transparent 80%), conic-gradient(var(--sun) calc(var(--p) * 1turn), #57505a 0) }
+.foe span { position: absolute; left: 0; top: 0; font: 700 15px/1 var(--text); color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000, 0 0 7px #000; white-space: nowrap }
+
+.float { position: absolute; z-index: 1; left: 0; top: 0; font: 800 21px/1 var(--text); font-variant-numeric: lining-nums tabular-nums; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 6px #000; white-space: nowrap; animation: rise 1.6s ease-out forwards; translate: -50% 0 }
+.float.bad { padding: 4px 9px 5px; border-radius: 6px; background: #17131ae0; color: var(--sun); font-size: 20px; text-shadow: none; animation-duration: 2.6s }
+
+#say { position: absolute; left: 14px; bottom: 14px; max-width: min(430px, calc(100% - 28px)); padding: 10px 15px 11px; background: var(--slab); border-left: 7px solid var(--rome); font-size: 17px; line-height: 1.28; pointer-events: none }
+#say b { font-weight: 800 }
+#say span { font-weight: 500 }
+#say.bad { border-color: var(--sun) }
+#say.note { border-color: light-dark(#12606f, #4fa7a6) }
+#say.feat { border-color: light-dark(#0f6a4b, #6fd3ab) }
+#say.in { animation: slide .25s ease-out }
+#coach { position: absolute; right: 16px; top: 16px; width: min(400px, calc(100% - 24px)); padding: 13px 18px 14px; background: var(--iron); color: var(--ivory); border: 3px solid var(--sun); border-radius: 10px; font-size: 18px; line-height: 1.32; pointer-events: none }
+#halt { position: absolute; right: 16px; top: 16px; z-index: 2; min-height: 44px; padding: 9px 18px 10px; border: 0; border-radius: 8px; background: var(--sun); color: var(--iron); font-weight: 700; line-height: 1.2; text-align: left }
+#halt:focus-visible { outline-color: var(--ivory) }
+#halt span + span { display: none }
+#coach:not([hidden]) ~ #halt { top: auto; bottom: 14px }
+#tag { position: absolute; z-index: 3; translate: -50% 0; padding: 5px 11px 6px; border: 2px solid var(--sun); border-radius: 8px; background: var(--iron); color: var(--ivory); font-size: 17px; line-height: 1.1; white-space: nowrap; pointer-events: none }
+#tag b { font-size: 21px }
+#tag.enough { background: #bfe8d5; border-color: var(--iron); color: var(--iron) }
+
+/* ---- the desk: money, the chosen land, what just happened ---- */
+#desk { grid-area: desk; display: flex; flex-direction: column; background: var(--slab); overflow: hidden }
+#desk section { padding: 15px 18px }
+#purse { border-bottom: 1px solid var(--line) }
+#gold { display: flex; align-items: baseline; gap: 8px; font-size: 19px }
+#gold i { align-self: center; width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe9a6, #e9ae2c 60%, #a86f10); box-shadow: 0 0 0 1.5px var(--iron) }
+#gold b { font-size: 36px; line-height: 1; font-weight: 800 }
+#gold.up b { animation: pop .3s }
+#gold.owed b { color: var(--red) }
+#purse { display: grid; grid-template-columns: 1fr auto }
+#purse > #net, #purse > #mint { grid-column: 1 / -1 }
+#tally { text-align: right; line-height: 1.1 }
+#tally b { font-size: 24px; font-weight: 800 }
+#tally small { display: block; font-size: 14px; color: var(--soft) }
+#tally.ahead b { color: light-dark(#0f6a4b, #6fd3ab) }
+#tally.behind b { color: var(--red) }
+#net { min-height: 2.8em; color: var(--soft); font-size: 16px; margin-top: 3px }
+#net b { color: var(--ink); white-space: nowrap }
+#net.down b { color: var(--red) }
+#mint { margin-top: 11px; width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; text-align: left; min-height: 56px; padding: 5px 12px 5px 7px; background: var(--slab2); border: 0; border-radius: 8px; line-height: 1.15 }
+#mint small { display: block; font-size: 14px; color: var(--soft) }
+#mint svg { display: block }
+#mint[aria-disabled=true] { opacity: .5 }
+
+#place { flex: none; position: relative }
+#back { position: absolute; right: 8px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--soft) }
+#soon { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px }
+#soon button { width: 100%; min-height: 48px; display: grid; grid-template-columns: 66px 1fr 32px; gap: 8px; align-items: center; text-align: left; padding: 3px 9px 3px 11px; border: 0; border-radius: 8px; background: var(--slab2); line-height: 1.12; font-weight: 700 }
+#soon .now { box-shadow: inset 4px 0 0 var(--sun) }
+#soon small { display: block; font-size: 14px; font-weight: 500 }
+#soon b small { font-size: 13px; color: var(--soft); white-space: nowrap }
+#soon .weak { color: var(--red) }
+#soon .strong { color: light-dark(#0f6a4b, #6fd3ab) }
+#soon i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #17131a; box-shadow: 0 0 0 1px #8a8088; color: #fff; font: 800 19px/1 var(--text); font-variant-numeric: lining-nums tabular-nums }
+#place h2 { margin: 0; font: 600 25px/1.1 var(--caps) }
+#place h2 small { margin-left: 5px; font: 700 15px/1 var(--text) }
+#place .fact { margin: 5px 0 12px; line-height: 1.3; color: var(--soft) }
+#place .fact b { color: var(--ink) }
+#orders { display: grid; gap: 7px }
+#orders button { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 10px; min-height: 48px; padding: 4px 13px 4px 11px; text-align: left; line-height: 1.12; font-weight: 700; font-size: 17px; background: var(--slab2); border: 0; border-radius: 8px }
+#orders button small { display: block; font-weight: 500; font-size: 14px; color: var(--soft) }
+#orders button::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--line); transform-origin: 0 0; transform: scaleX(var(--fill, 0)) }
+#orders button.ready { background: var(--rome); color: #fff }
+#orders button.ready small { color: #ffdfe3 }
+#orders button.ready::before { display: none }
+#orders button:active, #soon button:active, #mint:active, .go:active { transform: scale(.98) }
+#orders button.done { opacity: .55; cursor: default }
+#orders .cost { font-weight: 800; font-size: 19px }
+#orders .cost::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; background: #e9ae2c; box-shadow: 0 0 0 1px var(--iron) }
+
+#past { flex: 1; border-top: 1px solid var(--line); overflow: hidden; -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent) }
+#chron { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 15.5px; line-height: 1.28; color: var(--soft) }
+#chron b { color: var(--ink) }
+#chron .lost b, #chron .raided b { color: var(--red) }
+
+/* ---- sheets: the opening, decisions, the ending ---- */
+#sheet { position: absolute; inset: 0; z-index: 5; display: none; place-items: center; padding: 16px; overflow: auto }
+#sheet.on { display: grid }
+#sheet.dim { background: #120e14a8 }
+.slab { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 26px 30px 28px; background: var(--slab); border-top: 10px solid var(--rome); border-radius: 2px 2px 10px 10px; animation: drop .28s ease-out }
+.slab h1, .slab h2 { margin: 0 0 10px; font: 800 33px/1.08 var(--caps); color: var(--red); text-wrap: balance }
+.slab .when { font: 600 17px/1 var(--caps); margin-bottom: 9px }
+.slab h2:focus { outline: 0 }
+.slab p { font-size: 19px; line-height: 1.38 }
+.picks { display: grid; gap: 10px; margin-top: 20px }
+.go { display: block; width: 100%; min-height: 52px; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--rome); color: #fff; font-size: 20px; font-weight: 800; line-height: 1.15; text-align: left }
+.go small { display: block; margin-top: 2px; font-size: 16px; font-weight: 500; color: #ffe1e5 }
+.go.quiet { background: var(--slab2); color: var(--ink) }
+.truth { margin-top: 14px; padding: 14px 17px; background: var(--slab2); border-radius: 8px }
+.truth b { display: block; margin-bottom: 2px }
+
+/* the opening: the floor fills the screen and plays the real five centuries behind the title */
+#game[data-stage=title] { grid-template: "map" 1fr / 1fr }
+#game[data-stage=title] #top, #game[data-stage=title] #desk, #game[data-stage=title] #lands { display: none }
+#opening { align-self: start; justify-self: end; width: min(560px, 100%); margin: 1vh 1vw 0 0; padding: 26px 30px 28px; background: var(--slab); border-top: 10px solid var(--rome); border-radius: 2px 2px 10px 10px }
+#opening h1 { margin: 0; font: 800 clamp(35px, 6.6vw, 58px)/1 var(--caps); color: var(--red) }
+#opening p { margin: 12px 0 18px; font-size: 20px; line-height: 1.35 }
+#opening .go { display: inline-block; width: auto; text-align: center; padding-inline: 30px }
+#opening .row { display: flex; flex-wrap: wrap; gap: 10px }
+#ghost { position: absolute; left: 26px; bottom: 22px; font: 800 clamp(30px, 6vw, 56px)/1 var(--caps); color: #fff; text-shadow: 0 0 4px #000, 0 2px 10px #000, 0 0 26px #000; pointer-events: none; z-index: 4 }
+#ghost small { display: block; font: 700 17px/1.2 var(--text); margin-top: 6px }
+
+/* the ending */
+.ending { width: min(860px, 100%) }
+.ending .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 }
+.ending figure { margin: 0 }
+.ending canvas { width: 100%; max-width: 100%; height: auto !important; display: block; border-radius: 6px; background: #2b2529 }
+.ending figcaption { margin-top: 6px; font-size: 17px; line-height: 1.25 }
+.ending figcaption b { font-size: 24px }
+.ending svg.chart { display: block; width: 100%; height: auto; margin: 4px 0 8px; overflow: visible }
+.ending .count, .ending .small { font-size: 17px }
+.ending .feats { list-style: none; margin: 8px 0 0; padding: 0; columns: 2 320px; column-gap: 28px; font-size: 17px; line-height: 1.25 }
+.ending .feats li { break-inside: avoid; display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; color: var(--soft) }
+.ending .feats span { font-size: 14px }
+.ending .feats .did { color: var(--ink); font-weight: 700 }
+.ending .feats .did svg { color: light-dark(#0f6a4b, #6fd3ab) }
+.ending h3 { margin: 22px 0 6px; font: 600 20px/1.2 var(--caps) }
+.ending .all { list-style: none; margin: 0; padding: 0; font-size: 16px; line-height: 1.3 }
+.ending .all li { padding: 5px 0 5px 64px; position: relative }
+.ending .all li > i { position: absolute; left: 0; font-style: normal; font-weight: 700; color: var(--red) }
+.ending .all small { display: block; font-size: 15px; color: var(--soft) }
+.ending .picks { grid-template-columns: 1fr 1fr }
+.ending .picks .go { text-align: center }
+.ending .picks claude-share { grid-column: 1 / -1 }      /* claude.ai shows it where the game can be shared, and drives the button in it */
+.ending .picks textarea { grid-column: 1 / -1; height: 5.2em; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--slab2); color: inherit; font: inherit; resize: none }
+
+@keyframes flip { from { transform: rotateY(180deg) scale(.8) } to { transform: none } }
+@keyframes glow { 0%, 55% { color: var(--red); font-weight: 800 } }
+@keyframes alarm { to { transform: scale(1.14); box-shadow: 0 0 0 4px var(--rome) } }
+@keyframes hop { to { transform: translateY(-4px) } }
+@keyframes shake { 20% { transform: translateX(-5px) rotate(-6deg) } 50% { transform: translateX(5px) rotate(6deg) } 80% { transform: translateX(-3px) } }
+@keyframes rise { 0% { opacity: 0; margin-top: 6px } 12% { opacity: 1 } 70% { opacity: 1 } 100% { opacity: 0; margin-top: -34px } }
+@keyframes slide { from { transform: translateY(10px); opacity: 0 } }
+@keyframes drop { from { transform: translateY(-14px); opacity: 0 } }
+@keyframes swim { from { transform: translateX(-14px); opacity: 0 } }
+@keyframes pop { 40% { transform: scale(1.12) } }
+
+/* a finger has no hover, and a phone would keep the last one lit */
+@media (hover: hover) {
+  #tools button:not([aria-pressed=true]):hover, #back:hover { background: var(--slab2) }
+  #soon button:hover { background: var(--line) }
+  #orders button.ready:hover, .go:not(.quiet):hover { background: #bb2442 }
+  #mint:hover, .go.quiet:hover { filter: brightness(1.05) }
+}
+
+/* ---- a small map, wherever it is ---- */
+#map.small .land .shield { width: 31px; height: 34px; left: -15.5px; top: -18px; font-size: 20px; border-width: 2px }
+#map.small .land .tower { width: 31px; left: -15.5px; top: -26px; height: 9px }
+#map.small .land[data-walls="2"] .tower, #map.small .land[data-walls="3"] .tower { top: -30px }
+#map.small .land[data-walls="2"] .shield, #map.small .land[data-walls="3"] .shield { box-shadow: 0 0 0 2px var(--ivory), 0 0 0 3.5px var(--iron) }
+#map.small .land .flags { top: 17px; height: 11px }
+#map.small .land .flags i { width: 8px; height: 10.5px; border-width: 1px }
+#map.small .land .name { display: none; top: 28px; font-size: 14px }
+#map.small .land.up .name { top: -42px }
+#map.small .land.picked .shield, #map.small .land:focus-visible .shield { box-shadow: 0 0 0 4px var(--sun) }
+#map.small .land.picked .name, #map.small .land.danger .name, #map.small .land.aim .name, #map.small .land.named .name { display: block }
+#map.small .land .fish { left: 17px; top: -7px; width: 15px; height: 8px }
+#map.small .land.wild .fish { left: 14px; top: -4px }
+#map.small .land.wild .shield { width: 26px; height: 26px; left: -13px; top: -13px; font-size: 16px }
+#map.small .foe b { width: 32px; height: 32px; left: -16px; top: -16px; font-size: 19px }
+#map.small .foe span { font-size: 14px }
+#map.small .float { font-size: 17px }
+#map.small .float.bad { padding: 3px 7px 4px; font-size: 16px }
+
+/* ---- a pane beside a chat, a tablet held upright ---- */
+@media (max-width: 979px) {
+  #game { grid-template: "top" 78px "map" minmax(0, 1fr) "desk" auto / minmax(0, 1fr) }
+  #top { gap: 14px; padding: 0 8px 0 14px }
+  #year { font-size: 27px; min-width: 104px }
+  #reign { width: 214px; gap: 9px }
+  #face, #face svg { width: 46px; height: 46px }
+  #who { font-size: 15px }
+  #rule { font-size: 15px; line-height: 1.12 }
+  #desk { display: grid; grid-template-columns: 252px minmax(0, 1fr); align-items: start; height: 214px }
+  #purse { border-bottom: 0; border-right: 1px solid var(--line); height: 100%; align-content: start }
+  #gold b { font-size: 30px }
+  #mint { font-size: 16px }
+  #place { padding-block: 11px }
+  #place .fact { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 3px 0 9px; font-size: 16px }
+  #place .fact:last-child, #place .fact:has(+ #orders:empty) { display: block }
+  #orders, #soon { grid-template-columns: 1fr 1fr }
+  #soon button { grid-template-columns: auto 1fr 28px; gap: 7px; padding-inline: 10px 7px; font-size: 16px }
+  #soon i { width: 28px; height: 28px; font-size: 18px }
+  #past { display: none }
+  #say { font-size: 16px }
+  #coach:not([hidden]) ~ #halt { display: none }
+  #tip { top: 78px }
+}
+
+/* what is said moves to the quiet corner over the steppe, and a low pane gives the map every row it can */
+@media (min-width: 680px) and (max-width: 979px) and (min-height: 520px) {
+  #say { left: auto; right: 12px; top: 12px; bottom: auto; max-width: 46% }
+  #say.foot { left: 14px; right: auto; top: auto; bottom: 14px; max-width: 430px }
+  #halt { top: auto; bottom: 14px }
+}
+@media (min-width: 680px) and (max-width: 979px) and (min-height: 520px) and (max-height: 799px) {
+  #game { grid-template-rows: 64px minmax(0, 1fr) auto }
+  #desk { height: 192px }
+  #strip { height: 52px }
+  #tip { top: 64px }
+  #place { padding-block: 8px }
+  #place .fact { line-height: 1.2; margin: 2px 0 6px }
+  #orders button { min-height: 44px }
+}
+
+/* a wide but low window: all four orders stay in reach */
+@media (min-width: 980px) and (min-height: 520px) and (max-height: 659px) {
+  #desk { overflow-y: auto }
+  #desk section { padding-block: 9px }
+  #net { min-height: 0 }
+  #mint { margin-top: 6px; min-height: 46px }
+  #place .fact { margin: 2px 0 7px; line-height: 1.2 }
+  #orders { gap: 5px }
+  #orders button { min-height: 42px }
+}
+
+/* ---- a phone ---- */
+@media (max-width: 679px) and (min-height: 520px), (max-width: 559px) {
+  body { font-size: 16px }
+  #game { grid-template: "top" 104px "map" minmax(0, 1fr) "desk" auto / minmax(0, 1fr) }
+  #top { grid-template: "reign year tools" 54px "strip strip strip" 44px / minmax(0, 1fr) auto auto; gap: 0 8px; padding: 0 4px 0 12px }
+  #year { grid-area: year; font-size: 25px; min-width: 88px; text-align: right }
+  #year span { font-size: 15px }
+  #reign { grid-area: reign; width: auto; gap: 8px }
+  #face { width: 42px; height: 42px }
+  #face svg { width: 42px; height: 42px }
+  #who { font-size: 15px; line-height: 1.04 }
+  #rule { font-size: 14px; line-height: 1.1 }
+  #tools { grid-area: tools; gap: 0 }
+  #tools button { width: 40px }
+  #strip { grid-area: strip; height: 42px; margin: 0 8px 2px 0 }
+  #track .seg { font-size: 13px; line-height: 20px; padding-top: 2px }
+  #desk { display: block; height: auto }
+  #desk section { padding: 8px 12px }
+  #purse { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 2px 12px; height: 58px; border-right: 0; border-bottom: 1px solid var(--line) }
+  #gold b { font-size: 29px }
+  #gold span { display: none }
+  #purse > #net { grid-column: 2; min-height: 0; margin: 0; font-size: 15px; line-height: 1.15; white-space: nowrap }
+  #net b { display: block }
+  #purse > #mint { grid-column: 3; grid-row: 1; margin: 0; width: auto; min-height: 44px; grid-template-columns: 34px auto; gap: 5px; padding: 3px 9px 3px 4px }
+  #mint svg { width: 34px; height: 34px }
+  #mint span { display: none }
+  #place { height: 206px; overflow: hidden }
+  #place .fact { -webkit-line-clamp: 3 }
+  #soon { grid-template-columns: 1fr; margin-top: 6px }
+  #soon button { min-height: 46px; grid-template-columns: 62px 1fr 32px; gap: 8px }
+  #soon i { width: 32px; height: 32px; font-size: 19px }
+  #back { right: 4px; top: 0; height: 40px }
+  #place h2 { max-width: calc(100% - 44px); font-size: 20px }
+  #place .fact { font-size: 15px; line-height: 1.22; margin: 2px 0 8px }
+  #orders { gap: 6px }
+  #orders button { min-height: 46px; padding: 3px 9px; gap: 7px; font-size: 16px }
+  #orders button small { font-size: 13px }
+  #orders .cost { font-size: 17px }
+  #say, #coach { left: 46%; right: 6px; top: 6px; bottom: auto; width: auto; max-width: none; padding: 6px 9px 7px; font-size: 15px; line-height: 1.2 }      /* the empty corner of the map */
+  #say.foot, #coach.foot { left: 6px; right: 32%; top: auto; bottom: 6px }      /* clear of Egypt */
+  #coach { border-width: 2px }
+  #halt { right: 6px; top: 6px; padding: 8px 14px 9px; white-space: nowrap }
+  #say:not(.foot):not([hidden]) ~ #halt { display: none }      /* the yellow button above says it too */
+  #tip { top: 104px }
+  #tally { grid-column: 4; grid-row: 1 }
+  #tally b { font-size: 21px }
+  #tally small { font-size: 13px }
+  .slab { padding: 18px 18px 20px }
+  .slab h1, .slab h2 { font-size: 26px }
+  .slab p { font-size: 17.5px }
+  #sheet { padding: 10px }
+  #game[data-stage=title] { grid-template: "map" minmax(0, 1fr) "sheet" auto / minmax(0, 1fr) }
+  #game[data-stage=title] #sheet { position: static; grid-area: sheet; padding: 0; overflow: visible }
+  #game[data-stage=title] #ghost { left: auto; right: 14px; bottom: auto; top: 12px; text-align: right }
+  #opening { margin: 0; padding: 18px 18px 22px; border-radius: 0 }
+  #opening p { font-size: 18px; margin: 10px 0 14px }
+  .ending .maps { gap: 8px }
+  .ending figcaption { font-size: 15px }
+}
+@media (max-width: 679px) and (min-height: 520px) and (max-height: 700px), (max-width: 559px) and (max-height: 700px) { #place { height: 178px; padding-bottom: 6px } #place .fact { -webkit-line-clamp: 2; margin: 2px 0 6px } #orders button, #soon button { min-height: 44px } #soon { gap: 3px; margin-top: 2px } }
+
+@media (max-width: 679px) and (min-height: 701px) { #place .fact:not(:last-child) { min-height: 55px } }      /* the orders keep their place when the text above them loses a line */
+@media (max-width: 559px) and (max-height: 650px) {      /* a very low phone: the boxes leave more of the map free */
+  #say, #coach { left: 56%; right: 3px; top: 3px; font-size: 14px; line-height: 1.15; padding: 3px 7px 4px }
+  #say.foot, #coach.foot { left: 3px; right: 32%; bottom: 3px }
+}
+
+@media (max-width: 389px) { #face { position: absolute; visibility: hidden } }      /* not display: none, or the coin on the silver button loses its colour */
+
+@media (max-width: 359px) { #place .fact { -webkit-line-clamp: 1 } #orders button { gap: 5px; padding-inline: 6px } }
+
+/* ---- a phone on its side ---- */
+@media (max-height: 519px) and (min-width: 560px) {
+  #game { grid-template: "top top" 52px "map desk" minmax(0, 1fr) / minmax(0, 1fr) 272px }
+  #top { gap: 12px; padding: 0 6px 0 12px; border-bottom-width: 4px }
+  #year { font-size: 25px; min-width: 92px }
+  #reign { width: 204px; gap: 8px }
+  #face, #face svg { width: 38px; height: 38px }
+  #who { white-space: nowrap }
+  #rule { font-size: 13px }
+  #strip { height: 42px }
+  #track .seg { font-size: 13px; line-height: 20px; padding-top: 2px }
+  #desk { display: flex; align-items: stretch; height: auto; overflow: auto }
+  #desk section { padding: 7px 12px }
+  #purse { height: auto; border-right: 0; border-bottom: 1px solid var(--line); grid-template-columns: 1fr auto auto; gap: 0 10px; align-items: center }
+  #gold b { font-size: 26px }
+  #gold span, #mint > span { display: none }
+  #tally { grid-column: 3; grid-row: 1 }
+  #tally b { font-size: 20px }
+  #tally small { font-size: 13px }
+  #purse > #mint { grid-column: 2; grid-row: 1; margin: 0; width: auto; min-height: 44px; grid-template-columns: 32px auto; gap: 5px; padding: 2px 8px 2px 4px }
+  #mint svg { width: 32px; height: 32px }
+  #net { min-height: 0; font-size: 14px; line-height: 1.15; margin: 0 }
+  #place h2 { font-size: 19px }
+  #place .fact { font-size: 14px; line-height: 1.2; margin: 1px 0 5px; -webkit-line-clamp: 2 }
+  #back { right: 4px; top: 0; height: 40px }
+  #orders, #soon { grid-template-columns: 1fr; gap: 4px; margin-top: 4px }
+  #orders button, #soon button { min-height: 44px; padding-block: 1px; font-size: 16px }
+  #orders button { min-height: 38px }
+  #soon button { grid-template-columns: 58px 1fr 30px }
+  #say, #coach { left: auto; right: 6px; top: 6px; bottom: auto; width: auto; max-width: 236px; padding: 6px 10px 7px; font-size: 15px; line-height: 1.2 }
+  #say.foot, #coach.foot { left: 6px; right: auto; top: auto; bottom: 6px; max-width: 290px }
+  #coach { border-width: 2px }
+  #halt { left: calc(50% - 14px); right: auto; top: auto; bottom: 6px; translate: -50% 0; padding: 6px 14px; white-space: nowrap }
+  #say.foot:not([hidden]) ~ #halt { left: auto; right: 6px; top: 6px; bottom: auto; translate: none }
+  #halt span { display: none }
+  #halt span + span { display: inline }
+  #tip { top: 52px }
+  #sheet { padding: 8px }
+  .slab { width: min(700px, 100%); padding: 14px 20px 16px; border-top-width: 6px }
+  .slab h1, .slab h2 { font-size: 24px; margin-bottom: 5px }
+  .slab .when { font-size: 15px; margin-bottom: 4px }
+  .slab p { font-size: 16.5px; line-height: 1.3 }
+  .slab:not(.ending) .picks { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 12px }
+  .go { font-size: 17px; padding: 8px 13px }
+  .go small { font-size: 14px }
+  .truth { margin-top: 8px; padding: 9px 13px }
+  #opening { width: 330px; margin: 0; padding: 14px 18px 16px; border-top-width: 6px }
+  #opening h1 { font-size: 27px }
+  #opening p { font-size: 15.5px; line-height: 1.28; margin: 8px 0 11px }
+  #ghost { left: 14px; bottom: 10px; font-size: 30px }
+}
+@media (max-height: 359px) and (min-width: 560px) {      /* lower still: the orders two by two */
+  #orders { grid-template-columns: 1fr 1fr; gap: 5px }
+  #orders button { min-height: 44px; grid-template-columns: 1fr auto; padding-inline: 9px }
+  #orders button > svg { display: none }
+}
+@media (max-height: 359px) and (min-width: 700px) { #game { grid-template-columns: minmax(0, 1fr) 320px } }
+@media (max-height: 359px) and (min-width: 560px) and (max-width: 699px) { #orders button { font-size: 15px; padding-inline: 8px; gap: 4px } #orders button small { display: none } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important }
+  .float { animation: none; opacity: 1 }
+}

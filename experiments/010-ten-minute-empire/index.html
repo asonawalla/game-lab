@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ten-minute empire</title>
+<meta name="claude:search" content="A ten-minute strategy game about holding the Roman Empire together from 27 BC to AD 476, one second for each year. The player drags armies between provinces on a mosaic map of the Mediterranean as the real invasions, emperors and crises arrive in the years they happened. A history game, a small grand strategy or tower defence game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Cinzel:wght@600;800&display=swap">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div id="game" data-stage="title">
+
+  <header id="top">
+    <div id="year"><b>27</b> <span>BC</span></div>
+    <div id="reign"><div id="face"></div><div><strong id="who">Augustus</strong><span id="rule">New lands are easier to take</span></div></div>
+    <div id="strip" aria-hidden="true"><div id="track"></div><i id="needle"></i></div>
+    <div id="tools">
+      <button id="pause" type="button" aria-pressed="false" aria-label="Pause"></button>
+      <button id="mute" type="button" aria-pressed="false" aria-label="Mute"></button>
+    </div>
+  </header>
+
+  <main id="map" aria-label="Map of the empire">
+    <canvas id="floor"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="lands"></div>
+    <div id="foes"></div>
+    <p id="say" role="status" aria-live="polite" hidden></p>
+    <div id="coach" role="status" hidden></div>
+    <button id="halt" type="button" hidden><span>Paused. Give orders,<br>then carry on</span><span>Paused. Tap to carry on</span></button>
+  </main>
+
+  <aside id="desk" aria-label="Orders">
+    <section id="purse" aria-label="Treasury">
+      <div id="gold"><i></i><b>45</b><span>gold</span></div>
+      <div id="tally"></div>
+      <p id="net"></p>
+      <button id="mint" type="button" hidden></button>
+    </section>
+    <section id="place" aria-label="Chosen land"></section>
+    <section id="past" aria-label="What has happened"><ol id="chron"></ol></section>
+  </aside>
+
+  <div id="sheet"></div>
+</div>
+
+<script src="history.js"></script>
+<script src="rules.js"></script>
+<script src="tiles.js"></script>
+<script src="floor.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
