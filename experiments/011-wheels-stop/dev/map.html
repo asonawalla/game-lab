@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8"><title>map dev</title>
+<link rel="stylesheet" href="/src/ui/fonts.css">
+<style>html,body{margin:0;background:#16181a;color:#a8abae;font:13px 'WS Sans',system-ui}canvas{display:block}#gl{position:absolute;left:-9999px}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="gl"></canvas><canvas id="out"></canvas>
+<script type="module">
+// The map of the menu without the game: any mission in any window, with the name, the plates and the buttons as in docs/design. Console, or tools/play.mjs --page dev/map.html ... eval "...":
+//   await sheet(['sts-41b', ...] or 'all', ['open', 'hand'], { cols, k, start, gl })     k: size of the cells; start: the chosen one; gl: false draws only the lines
+//   ?q=low|medium|high   ?m=sts-41b&s=open   one picture at once
+import { SITES } from '/src/world/sites.js';
+import { MISSIONS, missionById } from '/src/game/missions.js';
+import { routeOf, flyRoute } from '/src/game/route.js';
+import { frameRoute, mapMission, plateBox, project, sunOf } from '/src/game/mapview.js';
+import { MENUMAP, drawLegibly } from '/src/game/menumap.js';
+import { CAM, SteadyCamera } from '/src/game/cameras.js';
+import { createStage } from '/src/game/stage.js';
+import { dailyMission } from '/src/game/daily.js';
+import { twoLines } from '/src/ui/menu.js';
+import { SHAPES, roomOf } from '/tests/map.fixtures.mjs';
+
+const query = new URLSearchParams(location.search), out = document.getElementById('out'), g = out.getContext('2d'), eye = new SteadyCamera(CAM.map); let stage = null;
+const INK = '#16181a', PAPER = '#f5f5f0', ORANGE = '#ff5b1f', PLATES = { long: ['Full approach', '7 min'], turn: ['From the turn', '4 min'], final: ['Final approach', '2 min'] };
+const box = (b, r, fill) => { g.fillStyle = fill; g.beginPath(); g.roundRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, r); g.fill(); };
+const way = (p, wide, color) => { if (p.length < 2) return; g.strokeStyle = color; g.lineWidth = wide; g.lineJoin = 'miter'; g.miterLimit = 3; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); };
+const write = (text, x, y, font, color, align = 'left') => { g.font = font; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y); };
+
+/** What the interface puts on the picture. tone: of the picture behind the name. */
+function overlay(view, room, title, shape, start, tone) {
+  const chosen = view.marks.find((m) => m.id === start) || view.marks[0];
+  way(view.line.slice(0, chosen.at + 1), 3, '#fff'); way(view.line.slice(chosen.at), 5, ORANGE); way(view.runway, 10, '#fff');
+  for (const m of view.marks) {
+    if (m.id !== 'only') { const b = plateBox(m, room.plate), on = m === chosen, [a, c] = PLATES[m.id]; box(b, 6, on ? PAPER : INK); write(a, b.x0 + 12, b.y0 + 16, "600 17px 'WS Sans'", on ? INK : '#fff'); write(c, b.x0 + 12, b.y0 + 35, "400 17px 'WS Sans'", on ? INK : '#fff'); }
+    g.fillStyle = m === chosen ? ORANGE : '#fff'; g.fillRect(m.x - 8, m.y - 8, 16, 16);
+  }
+  const { name, menu, fly } = room.parts, S = SHAPES[shape];
+  if (name) { twoLines(title).forEach((t, i) => write(t, name.x0 - 2, name.y0 + (i + 0.5) * 0.98 * S.name, `700 condensed ${S.name}px 'WS Sans'`, tone === 'dark' ? '#fff' : tone === 'light' ? INK : '#f0f')); }
+  if (menu) box(menu, 6, INK); if (fly) { box(fly, 6, ORANGE); write('Fly', (fly.x0 + fly.x1) / 2, (fly.y0 + fly.y1) / 2, "700 26px 'WS Sans'", INK, 'center'); }
+  if (S.cover) { g.fillStyle = INK; g.fillRect(S.cover[0], 0, S.cover[1] - S.cover[0], S.h); }
+}
+const breath = () => new Promise((r) => setTimeout(r));
+async function fly(m) { const job = flyRoute(m); let r; while (!(r = job.next()).done) await breath(); return r.value; }
+const seen = new Map(), wayOf = async (m) => { if (!seen.has(m.id)) seen.set(m.id, routeOf(m) || await fly(m)); return seen.get(m.id); };
+const find = (id) => missionById(id) || dailyMission(id);
+
+window.sheet = async (ids, shapes = ['open'], { cols = 4, k = 0.5, start = 'long', gl = true, plain = false, marks = true } = {}) => {
+  const list = (ids === 'all' ? MISSIONS.map((m) => m.id) : [ids].flat()).flatMap((id) => shapes.map((s) => [id, s])), log = [], cw = Math.max(...shapes.map((s) => SHAPES[s].w)) * k + 8, ch = Math.max(...shapes.map((s) => SHAPES[s].h)) * k + 26;
+  cols = Math.min(cols, list.length); out.width = cols * cw; out.height = Math.ceil(list.length / cols) * ch; g.fillStyle = '#0c0e10'; g.fillRect(0, 0, out.width, out.height); await document.fonts.load("600 17px 'WS Sans'");
+  for (const [i, [id, shape]] of list.entries()) {
+    const m = find(id), route = await wayOf(m), room = roomOf(shape, m), place = mapMission(m), t = performance.now(), view = frameRoute(route, { ...room, runway: SITES[m.site].runways[m.runway], sun: sunOf(place) }), ms = performance.now() - t, x = (i % cols) * cw, y = Math.floor(i / cols) * ch; let tone = 'light';
+    g.setTransform(1, 0, 0, 1, 0, 0); write(`${id}  ${shape}  ${view ? `cost ${view.cost.toFixed(2)}  height ${(view.cam.pos[1] / 1000).toFixed(1)} km  lens ${view.cam.fov.toFixed(0)}` : 'none'}`, x + 2, y + 12, '13px system-ui', '#a8abae'); if (!view) continue; Object.assign(window, { view, route });
+    g.setTransform(k, 0, 0, k, x, y + 22); g.save(); g.beginPath(); g.rect(0, 0, room.w, room.h); g.clip();
+    if (gl) {
+      stage ||= createStage(document.getElementById('gl'), { quality: query.get('q') || 'high' }); const c = stage.renderer.domElement, job = stage.build(place, { fast: true }); while (!job.next().done) await breath();
+      stage.setHands(null, true, 0); stage.resize(room.w, room.h, Math.max(1, k)); eye.aim(view.cam, false); const drawn = drawLegibly(stage, eye, room.name); g.drawImage(c, 0, 0, room.w, room.h);
+      tone = drawn.tone || 'none'; if (tone === 'none' || drawn.light !== MENUMAP.light) log.push([id, shape, tone, drawn.light.toFixed(2)]);
+    } else {
+      g.fillStyle = '#7f9bcd'; g.fillRect(0, 0, room.w, room.h); g.fillStyle = '#8a8478'; g.fillRect(0, view.horizon, room.w, room.h); g.strokeStyle = '#a59f92'; g.lineWidth = 1; // the ground in squares of ten kilometres
+      for (let a = -100; a <= 100; a += 10) for (const turn of [0, 1]) { let was = null; for (let b = -100; b <= 100; b += 5) { const p = project(view.cam, room.w, room.h, turn ? [a * 1000, 0, b * 1000] : [b * 1000, 0, a * 1000]); if (was && p[2] > 500 && was[2] > 500) { g.beginPath(); g.moveTo(was[0], was[1]); g.lineTo(p[0], p[1]); g.stroke(); } was = p; } }
+    }
+    if (!plain) overlay(view, room, m.title, shape, start, tone); g.restore(); await breath(); log.push([id, shape, Math.round(ms)]);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0); return log;
+};
+window.stage = () => stage; window.find = find;
+if (query.get('m')) sheet([query.get('m')], [query.get('s') || 'open'], { k: 1, cols: 1, start: query.get('start') || 'long' });
+</script>

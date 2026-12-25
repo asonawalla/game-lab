@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Interface bench</title>
+<link rel="icon" href="data:,">
+<!-- Every screen in every shape, over a still picture, without the game.
+     ?screen=menu|missions|more|settings|free|records|help|pause|landing|crash|points|replay|flight|loading|boot|notice
+     &shape=desk|open|hand|book|low      in a window of another size the page shows itself in a frame of that size; &size=1440x900 another size of the same shape
+     &tab=  &mission=sts-41b  &start=long  &records=none|some|all  &case=  (what else there is, see CASES)  &inset=top,right,bottom,left  &lefty=1  &set=key:value,key:value (settings)
+     tools/ui-pages.mjs has the list that tools/screens.mjs photographs and tools/rules.mjs checks. Console: uiDev.ui, uiDev.log. -->
+<link rel="stylesheet" href="/src/ui/fonts.css">
+<link rel="stylesheet" href="/src/ui/ui.css">
+<link rel="stylesheet" href="/src/ui/touch.css">
+<style>#still { position: fixed; inset: 0; overflow: hidden; background: #426399; } #still img { position: absolute; display: block; } #frame { border: 0; display: block; }</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<div id="still"></div>
+<div id="ui"></div>
+<script type="module">
+import { SHAPES } from '/tools/ui-pages.mjs';
+const qs = new URLSearchParams(location.search), size = qs.get('size')?.split('x').map(Number) || SHAPES[qs.get('shape')];
+if (size && (innerWidth !== size[0] || innerHeight !== size[1]) && window === top) { const f = document.createElement('iframe'); f.id = 'frame'; [f.width, f.height] = size; f.src = location.href; document.body.append(f); }
+else await import('/dev/ui-bench.js');
+</script>
+</html>

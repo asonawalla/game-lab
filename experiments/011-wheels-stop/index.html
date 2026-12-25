@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wheels Stop</title>
+<!-- For whoever hosts it and puts it on the Home Screen: no browser around it, and the picture goes up under the clock. -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wheels Stop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="claude:search" content="Wheels Stop is a 3D browser game about landing the Space Shuttle, a sim-cade flight simulator for desktop, phone and tablet. The player glides the 100-ton shuttle without engines from the approach to touchdown and rollout at Kennedy, Edwards or White Sands, using keyboard, mouse, gamepad, or two thumbs on a touch screen, upright or sideways. It has a map with the flight path as its menu, a copy of the real display and cockpit, practice missions, missions based on real flights, a daily mission, scoring, replays and a ghost of the best landing.">
+<meta name="description" content="Land the Space Shuttle without engines. An unofficial tribute.">
+<meta name="theme-color" content="#16181a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23ff5b1f'/%3E%3Cpath d='M28 17c-1-4-5-5-9-5L9 11 5 5H2l2 7v5l4 2h15c3 0 5-1 5-2z' fill='%23fff' stroke='%2316181a' stroke-width='1.6'/%3E%3Cpath d='M4 16.5V17l4 2h15c3 0 5-1 5-2z' fill='%2316181a'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAMFBMVEX/Wx8WGBr////QTh6iQB1zMxxFJRtFRkhzdHaio6PQ0dH/fEz/nXn/vaX/3tL/rY++bhxfAAACjUlEQVR42u2aMU/bQBTHqZIy9ylgCONbUjIgI75AERFzopK9ARIkNrqkjLDAShdwt3Sgigc+Wj9DdbFzviT07nx+TzC832rld6d//nbuzllbEwRBEARBEIT3zUFOTG7eh5zoC7UaNBvE5nqhhphP/Y1WXQO+RIAvkR4AjMfj8YA+kUMAQESc0CfyAQB+IuIufSLrAHCrpn1FnshHADjlSUS1bwd5EgGAJvIk0gPYQp5E5u1jSGTePoZEdPvoE9Htw8/Uiej2MSSi20efiG5flghL++gTKdpHnkjRPvJEivaRJ2K0jzyRon3kiRTtI0/EaB91Ikb7qBMx2pclct45IGzfdzMRxahP4TfblyUCZH6jfVkiQOY326cTofGb7VtMZJFhv98pOYJq32/tvgEHw04c1j7E6dPdlcseh7Qvo+3yn/vJ66tqt99vM/g/tcPfraq2+L9SqDN/Ok2S5K7UvD3VOXtTbY9iWrWa/1y+Sa5G3M1vrDN6NeKj1zY2SJ27Gxxq/OMx7UB19iBrsKjbA+e0Q9XYch6jBKtnv3YbPOqWa9kSrp5Nu8ujnjg6UkGttsgRj3qWSMyjntjDrqJWy5ZPPOq2/XtU6usk+ZWmafo3IOxNv9PPGRfq5O9ekSisQ95Yb5o6eDJSQ/5YGPJlYq1IDSoS+x2shuBz9B6G7Xas9SqprY/Vam77HraS27FgqOBuOLd4oW73wi/Y7bOED3N3vTYeAe7oqMxLiTIMSxxmlnFHJ+VOSY9HXgz7J1QHG4IgCIIgCIIgCP4AG6IWtahF/d7Vl+kSxv8KmsvXHopr28vXnlfUK+8IjI/vvPY6Yz7sq++sRP1G6mayhNGQ7TLXHuRuFLWoRS1qBv4BDti94jNTzawAAAAASUVORK5CYII=">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<link rel="stylesheet" href="./src/ui/fonts.css">
+<link rel="stylesheet" href="./src/ui/ui.css">
+<link rel="stylesheet" href="./src/ui/touch.css">
+<style>
+  /* How much of each side the phone keeps for itself: read by the app (measure() in game/app.js), used by the style sheets. */
+  :root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+  /* On a screen that is touched (class set by the app): the page is a machine, not a document. Nothing zooms, bounces, or is selected by a thumb that rests on it. */
+  html.hands, html.hands body, html.hands #view { touch-action: none; overscroll-behavior: none; }
+  html.hands body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+  html.hands :is(textarea, input) { -webkit-user-select: text; user-select: text; }
+  html.hands #ui .panel-body { touch-action: pan-x pan-y; }   /* what scrolls has its own say in Safari, so it has to say no to the pinch once more */
+  html.hands #ui .picture img { -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: auto; }   /* a long finger on it saves it */
+  #insets { position: fixed; visibility: hidden; pointer-events: none; padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+  /* First paint, before any script has run: the name stands where the mission's name will stand, and has its size (ui/ui.css and ui/shape.js: --k is the scale of a large window). */
+  #boot { --k: clamp(1px, min(100vw / 1500, 100vh / 840), 2.5px); --x: 40; --y: 40; --name: 76; position: fixed; inset: 0; z-index: 20; box-sizing: border-box; display: flex; flex-direction: column; gap: calc(16 * var(--k));
+    padding: calc(var(--y) * var(--k) + var(--sat)) calc(var(--x) * var(--k) + var(--sar)) calc(var(--y) * var(--k) + var(--sab)) calc(var(--x) * var(--k) + var(--sal)); background: #16181a; color: #fff; font: 400 calc(17 * var(--k))/1.3 'WS Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+  #boot h1 { margin: -.105em 0 0 -.04em; font-size: calc(var(--name) * var(--k)); font-weight: 700; font-stretch: 80%; line-height: .96; letter-spacing: -.01em; }
+  #boot p { margin: 0; }
+  #boot .bar { margin-top: auto; height: calc(4 * var(--k)); } #boot .bar i { display: block; height: 100%; background: #fff; transform: scaleX(.03); transform-origin: 0 0; }
+  #boot button { margin-top: auto; align-self: flex-end; width: calc(240 * var(--k)); height: calc(72 * var(--k)); border: 0; border-radius: calc(6 * var(--k)); background: #ff5b1f; color: #16181a; font: inherit; font-size: calc(26 * var(--k)); font-weight: 700; cursor: pointer; }
+  @media (hover: none) and (pointer: coarse) {
+    #boot { --k: 1px; --x: 20; --y: 16; --name: 60; } #boot button { width: 100%; height: 64px; }
+    @media (max-width: 480px) { #boot { --name: 44; } }
+    @media (min-aspect-ratio: 112/100) { #boot { --name: 56; } #boot p { max-width: calc(50vw - 40px - var(--sal)); } #boot button { width: 200px; } }
+    @media (min-aspect-ratio: 112/100) and (max-height: 480px) { #boot { --name: 40; } }
+  }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="The view from the shuttle"></canvas>
+<div id="ui"></div>
+<i id="insets" aria-hidden="true"></i>
+<div id="boot" role="status"><h1>Wheels<br>Stop</h1><div class="bar"><i></i></div></div>
+<noscript><style>#boot .bar { display: none; }</style><p style="position: fixed; z-index: 21; left: 20px; right: 20px; bottom: 20px; margin: 0; color: #fff; font: 17px/1.3 sans-serif">This game needs JavaScript. Turn it on in the browser settings and reload the page.</p></noscript>
+<script>
+  // If anything breaks before the menu is up, the page says so instead of showing a bar that never moves.
+  function bootFailed(e) {
+    var b = document.getElementById('boot'); if (!b || b.dataset.failed) return;
+    if (e.target && e.target.tagName && e.target.tagName !== 'SCRIPT') return; // a picture or a style that is missing does not stop the game
+    b.dataset.failed = '1';
+    var local = location.protocol === 'file:' && e.target && e.target.tagName === 'SCRIPT', p = document.createElement('p'), r = document.createElement('button');
+    p.textContent = local ? 'This development page cannot load its parts from the disk. Open dist/index.html, or run "npm run dev".' : 'The game did not start. ' + (String(e.message || (e.reason && e.reason.message) || '').replace(/^Uncaught (Error: )?/, '') || 'A part of it could not be loaded.');
+    r.type = 'button'; r.textContent = 'Reload'; r.onclick = function () { location.reload(); };
+    b.querySelector('.bar').remove(); b.append(p, r);
+  }
+  addEventListener('error', bootFailed, true); addEventListener('unhandledrejection', bootFailed);
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

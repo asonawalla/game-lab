@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>flight deck lab</title>
+<style>html,body{margin:0;background:#222;color:#ddd;font:13px/1.35 system-ui,sans-serif;overflow:hidden}canvas{display:block}#p{position:fixed;right:8px;top:8px;width:200px;background:#1b1b1bdd;padding:8px 10px;border-radius:3px}#p input[type=range]{width:100%;margin:0}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="v"></canvas><div id="p" hidden></div>
+<script type="module">
+// Flight deck lab. Console: deck.shot({ scene:'noon', state:{pitchDeg,rollDeg,hdgDeg,altM,x,z,...}, w, h, hud:true })  deck.sheet([...], cols, w, h)  deck.coverage(w,h)
+import * as THREE from 'three';
+import { computeEnv } from '/src/world/env.js';
+import { applyAtmosphere, setAtmosphere, atmosphereUniforms, ATMOSPHERE_GLSL } from '/src/world/atmosphere.js';
+import { setShade } from '/src/world/shade.js';
+import { SITES } from '/src/world/sites.js';
+import { createState } from '/src/shared/state.js';
+import { createCockpit, COCKPIT_EYE } from '/src/render/cockpit.js';
+
+const canvas = document.getElementById('v'), RAD = Math.PI / 180;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setPixelRatio(1); renderer.autoClear = false; renderer.info.autoReset = false;
+const world = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1.6, 2, 200000);
+const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); world.add(sun, hemi);
+const SCENES = {
+  noon: { site: 'ksc', rwy: '15', t: 12, day: 120, vis: 35000 }, morning: { site: 'ksc', rwy: '33', t: 8.6, day: 70, vis: 26000 }, mojave: { site: 'edw', rwy: '22', t: 14.5, day: 104, vis: 90000 },
+  gypsum: { site: 'wsh', rwy: '17', t: 8, day: 89, vis: 30000 }, dusk: { site: 'ksc', rwy: '33', t: 17.75, day: 80, vis: 28000 }, night: { site: 'ksc', rwy: '15', t: 1.5, day: 60, vis: 28000 }, back: { site: 'edw', rwy: '22', t: 9.0, day: 104, vis: 90000 },
+};
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { ...atmosphereUniforms }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }', fragmentShader: ATMOSPHERE_GLSL + 'varying vec3 d; void main(){ gl_FragColor = vec4(atmSky(normalize(d), cameraPosition.y), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); dome.frustumCulled = false; dome.renderOrder = -5; world.add(dome);
+const land = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000, 40, 40).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0x66745a }))); land.position.y = -0.5; world.add(land);
+const rw = new THREE.Mesh(new THREE.PlaneGeometry(91, 4572, 2, 40).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0xb8b5ad }))); rw.position.z = -2286; world.add(rw);
+const line = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 4572, 1, 40).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0xffffff }))); line.position.set(0, 0.05, -2286); world.add(line);
+
+let env = null, deck = null, hud = null, sceneName = '', T = 0; const st = createState(), q = new THREE.Quaternion();
+export function setScene(n) { if (n === sceneName) return; sceneName = n; const s = SCENES[n], site = SITES[s.site], r = site.runways[s.rwy] || Object.values(site.runways)[0]; env = computeEnv({ id: 'lab', timeOfDay: s.t, dayOfYear: s.day, visibilityM: s.vis, clouds: { cover: 0 } }, site, r); setAtmosphere(env); setShade(env, env.night > 0.35 ? env.lights : 0); sun.position.copy(env.lightDir); sun.color.copy(env.lightColor); hemi.color.copy(env.ambientSky); hemi.groundColor.copy(env.ambientGround); renderer.toneMappingExposure = env.exposure; land.material.color.set({ ksc: 0x66745a, edw: 0xbfa27c, wsh: 0xece6d8 }[s.site]); }
+function setState(o = {}) {
+  const d = createState(); for (const k in d) if (typeof d[k] !== 'object') st[k] = d[k]; const { pitchDeg = -14, rollDeg = 0, hdgDeg = 0, altM = 2300, x = 0, z = null, v = 160, gammaDeg = -20, ...rest } = o; Object.assign(st, rest);
+  st.pos.x = x; st.pos.y = altM; st.pos.z = z ?? 2286 + altM / Math.tan(20 * RAD); st.alt = st.radAlt = altM; q.setFromEuler(new THREE.Euler(pitchDeg * RAD, -hdgDeg * RAD, -rollDeg * RAD, 'YXZ')); Object.assign(st.quat, { x: q.x, y: q.y, z: q.z, w: q.w });
+  st.pitch = pitchDeg * RAD; st.roll = rollDeg * RAD; st.hdg = hdgDeg * RAD; st.gamma = gammaDeg * RAD; st.track = st.hdg; st.vel.x = Math.sin(st.track) * v * Math.cos(st.gamma); st.vel.z = -Math.cos(st.track) * v * Math.cos(st.gamma); st.vel.y = st.vs = v * Math.sin(st.gamma); st.eas = st.eas || v * 0.92; st.tas = st.gs = v; st.mach = v / 335;
+}
+const eye = new THREE.Vector3(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+function shot(o = {}) {
+  const w = o.w ?? innerWidth, h = o.h ?? innerHeight, t0 = performance.now(); setScene(o.scene || 'noon'); if (!deck) { const t = performance.now(); deck = createCockpit({ quality: new URLSearchParams(location.search).get('q') || 'high', name: 'Discovery' }); api.build = performance.now() - t; api.deck = deck; }
+  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, true); setState(o.state); deck.resize(w, h); deck.reset?.();
+  if (o.look) deck.setLook?.(o.look[0] * RAD, o.look[1] * RAD, true); else deck.setLook?.(0, 0, true);
+  const n = o.warm ?? 1; for (let i = 0; i < n; i++) { T += 1 / 60; if (o.each) o.each(st, i); deck.update(st, env, 1 / 60, T); }
+  if (deck.applyTo) deck.applyTo(cam, st); else { cam.quaternion.copy(st.quat).multiply(tilt.setFromAxisAngle(X, deck.view.pitch)); eye.set(...COCKPIT_EYE).applyQuaternion(q); cam.position.set(st.pos.x, st.pos.y, st.pos.z).add(eye); cam.fov = deck.camera.fov; cam.aspect = w / h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
+  renderer.setClearColor(0x000000); renderer.clear(); if (o.world !== false) renderer.render(world, cam); renderer.clearDepth(); renderer.info.reset(); if (o.deck !== false) renderer.render(deck.scene, deck.camera); const r = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+  if (o.hud && hud) { hud.resize(w, h, 1); for (let i = 0; i < 40; i++) hud.update(st, cam, { mode: 'cockpit', declutter: 0, map: !!o.map, night: env.night, brightness: 1 }, 1 / 20); renderer.render(hud.scene, hud.camera); }
+  return { ...r, ms: Math.round(performance.now() - t0), build: Math.round(api.build), verts: deck.room?.vertices };
+}
+/** Share of the picture that shows the world: world pass white, cabin black. */
+function coverage(w = 640, h = 360, o = {}) {
+  shot({ ...o, w, h }); const bg = new THREE.Scene(); bg.background = new THREE.Color(1, 1, 1); const keep = scene2solid(); renderer.setClearColor(0xffffff); renderer.clear(); renderer.render(deck.scene, deck.camera); keep();
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(canvas, 0, 0); const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 128) n++; return +(n / (w * h)).toFixed(4);
+}
+function scene2solid() { const list = []; deck.scene.traverse((m) => { if (m.isMesh) { list.push([m, m.material, m.visible]); if (m.material.transparent) m.visible = false; else m.material = black(m.material); } }); return () => list.forEach(([m, mat, v]) => { m.material = mat; m.visible = v; }); }
+function black(src) { const m = src.clone(); m.uniforms = src.uniforms; m.fragmentShader = 'void main(){ gl_FragColor = vec4(0.0,0.0,0.0,1.0); }'; return m; }
+function sheet(list, cols = 2, w = 960, h = 540) { const c = document.getElementById('sheet') || document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'sheet', style: 'position:fixed;left:0;top:0;z-index:5' })); c.width = cols * w; c.height = Math.ceil(list.length / cols) * h; const g = c.getContext('2d'), r = list.map((o, i) => { const s = shot({ w, h, ...o }); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h, w - 2, h - 2); return s; }); return r; }
+const api = window.deck = { shot, sheet, coverage, THREE, renderer, cam, SCENES, st, get env() { return env; }, async withHud() { hud = (await import('/src/hud/hud.js')).createHud(); } };
+try { shot({}); } catch (e) { console.error(e); }
+window.READY = true;
+</script>

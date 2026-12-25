@@ -1,0 +1,60 @@
+<!doctype html><meta charset="utf-8"><title>effects lab</title>
+<style>html,body{margin:0;background:#222;color:#ddd;font:13px/1.4 system-ui,sans-serif;overflow:hidden}canvas{display:block}#p{position:fixed;left:8px;top:8px;background:#1b1b1be6;padding:8px 10px;border-radius:3px}#p button,#p select{margin:2px 4px 2px 0;font:inherit}#o{white-space:pre;margin-top:4px}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="v"></canvas><div id="p" hidden><select id="k"></select><button id="g">Play</button><button id="f">Freeze</button><button id="c">Clear</button><div id="o"></div></div>
+<script type="module">
+// Effects lab. By hand: ?play=1 shows the panel. Scripted:
+//   lab.shot({ mission:'sts-1', from:'touchdown', t:0.5, lead:1.5, cam:'chase', w, h, mod(st, tRel), freeze:0..1 })   lab.sheet([...], cols, w, h)
+// Flights are flown once by the real sim on autopilot, kept at 60 Hz, and replayed through the effects from `lead` seconds before the moment.
+import * as THREE from 'three';
+import { computeEnv } from '/src/world/env.js';
+import { setAtmosphere } from '/src/world/atmosphere.js';
+import { SITES } from '/src/world/sites.js';
+import { createWorld } from '/src/world/world.js';
+import { createState, createControls } from '/src/shared/state.js';
+import { Sim, copyState } from '/src/sim/sim.js';
+import { MISSIONS } from '/src/game/missions.js';
+import { createOrbiter } from '/src/render/orbiter.js';
+import { createEffects, createFreezeEffect } from '/src/render/effects.js';
+
+const Q = new URLSearchParams(location.search), canvas = document.getElementById('v'), quality = Q.get('q') || 'high';
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setPixelRatio(1); renderer.info.autoReset = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1.6, 2, 200000), freeze = createFreezeEffect(), fx = createEffects({ quality }); scene.add(fx.group);
+let world = null, worldKey = '', env = null, orb = null, orbName = ''; const st = createState(), flights = new Map(), V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const mission = (id) => MISSIONS.find((m) => m.id === id) || MISSIONS[0];
+
+function setWorld(m) {
+  const site = SITES[m.site], rwy = site.runways[m.runway], key = `${m.site}|${m.runway}|${m.timeOfDay}|${m.dayOfYear}`; if (key === worldKey) return; worldKey = key; world?.dispose();
+  env = computeEnv(m, site, rwy); setAtmosphere(env); world = createWorld({ siteId: m.site, runwayId: rwy.id, env, quality: Q.get('wq') || 'low', renderer }); scene.add(world.group); renderer.toneMappingExposure = env.exposure; fx.setRunway(rwy);
+}
+/** Fly it on autopilot; keep every frame and the moment of every event. */
+function fly(m) {
+  let f = flights.get(m.id); if (f) return f; const sim = new Sim(m, { seed: 3, assist: 'pilot' }), c = createControls(), s = sim.state; c.autopilot = true; f = { frames: [], marks: {}, events: [] };
+  for (let k = 0; k < 60 * 600 && !sim.over; k++) { for (let i = 0; i < 2; i++) { if (s.radAlt < 95 && s.guid.rangeToGo < 4000) c.gear = true; if (s.wowNose) c.chute = true; if (s.wowMain && s.gs < 72) c.brake = 0.8; sim.step(c); } sim.drainEvents((e) => { f.events.push(e.type); if (f.marks[e.type] === undefined) f.marks[e.type] = k; }); f.frames.push(copyState(s, createState())); }
+  let hi = 0; f.frames.forEach((x, k) => { if (x.radAlt > 30 && x.nz > hi) { hi = x.nz; f.marks.pull = k; } }); f.maxNz = hi; flights.set(m.id, f); return f;
+}
+const CAMS = { // offsets in the heading frame: x right, y up, z behind
+  chase: [[0, 13, 62], [0, 7, -10], 46], low: [[17, 2.6, 44], [-1, 5, -8], 42], side: [[60, 5, -4], [0, 5, 0], 40], front: [[-22, 4.5, -62], [0, 5, 8], 40], high: [[-60, 45, 80], [0, 0, 20], 46], wheels: [[13, 1.8, 19], [0, 1.7, 1], 46], tail: [[-26, 13, 36], [0, 8, 8], 42], far: [[120, 9, 60], [0, 6, 60], 40], wing: [[-30, 13, 26], [0, 5, 2], 46], cockpit: [[-0.5, 7.92, -17.5], [-0.5, 0, -90], 51],
+};
+function camera(c, w, h, at) { const d = typeof c === 'string' ? CAMS[c] : c.rel ? [c.rel, c.at, c.fov ?? 45] : null; if (d) { const place = (o, p) => o.set(...p).applyAxisAngle(UP, -st.hdg).add(V.set(st.pos.x, Math.max(0, st.pos.y), st.pos.z)); place(cam.position, d[0]); place(W, d[1]); if (c === 'cockpit') { cam.quaternion.copy(st.quat); cam.position.set(...d[0]).applyQuaternion(cam.quaternion).add(st.pos); cam.rotateX(-7.3 / 57.3); } else cam.lookAt(W); cam.fov = d[2]; } else { cam.position.set(c.world[0], c.world[1], (c.anchor ? at.pos.z : 0) + c.world[2]); W.set(st.pos.x, st.pos.y + 5, st.pos.z).lerp(V.set(at.pos.x, 4, at.pos.z + (c.back ?? 0)), c.hold ?? 0); cam.lookAt(W); cam.fov = c.fov ?? 30; } cam.aspect = w / h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
+
+function shot(o = {}) {
+  const w = o.w ?? 960, h = o.h ?? 540, m = mission(o.mission || 'sts-90'), f = fly(m), key = o.from || 'touchdown', k0 = f.marks[key] ?? 0, k1 = Math.min(f.frames.length - 1 + (o.hold ?? 0) * 60, Math.max(1, Math.round(k0 + (o.t ?? 0.4) * 60))), k = Math.max(0, Math.round(Math.min(k0, k1) - (o.lead ?? 1.5) * 60)); setWorld(m); freeze.clear();
+  if (orbName !== m.orbiter) { orb?.dispose(); orbName = m.orbiter; orb = createOrbiter({ name: m.orbiter, quality: 'medium' }); scene.add(orb.group); } orb.reset(); fx.reset(); fx.setQuality(o.q || quality);
+  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, true); let cpu = 0, peak = 0, most = 0, cov = 0; const dt = 1 / 60;
+  for (let i = k; i <= k1; i++) { const past = i >= f.frames.length; copyState(f.frames[Math.min(i, f.frames.length - 1)], st); if (past) st.t += (i - f.frames.length + 1) * dt; o.mod?.(st, (i - k0) * dt, fx); orb.update(st, dt, i * dt, env); camera(o.cam || 'chase', w, h, f.frames[k0]); const a = performance.now(); fx.update(st, dt, i * dt, cam, env); const d = performance.now() - a; cpu += d; peak = Math.max(peak, d); most = Math.max(most, fx.stats.particles); cov = Math.max(cov, fx.stats.coverage); }
+  orb.setBodyVisible(o.cam !== 'cockpit'); world.update(cam, st, dt, k1 * dt); renderer.info.reset(); renderer.render(scene, cam); const all = renderer.info.render.calls; fx.group.visible = false; const c0 = renderer.info.render.calls, t0 = renderer.info.render.triangles; let calls = 0, tris = 0; if (o.count) { renderer.render(scene, cam); calls = all - (renderer.info.render.calls - c0); tris = t0 - (renderer.info.render.triangles - t0); } fx.group.visible = true; if (o.count) renderer.render(scene, cam);
+  if (o.freeze !== undefined) { freeze.start(renderer); for (let i = 0; i < o.freeze * 48; i++) freeze.update(dt); freeze.render(renderer); }
+  return { mission: m.id, at: +(st.t).toFixed(2), kt: Math.round(st.gs * 1.944), surf: st.surface, nz: +st.nz.toFixed(2), n: fx.stats.particles, most, cov: +cov.toFixed(2), cpu: +(cpu / (k1 - k + 1)).toFixed(3), peak: +peak.toFixed(2), calls, tris };
+}
+function sheet(list, cols = 2, w = 800, h = 450) { const c = document.getElementById('sheet') || document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'sheet', style: 'position:fixed;left:0;top:0;z-index:5' })); c.width = cols * w; c.height = Math.ceil(list.length / cols) * h; const g = c.getContext('2d'); return list.map((o, i) => { const s = shot({ w, h, ...o }); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h, w - 2, h - 2); return s; }); }
+window.lab = { shot, sheet, fly, mission, THREE, renderer, fx, freeze, scene, cam, st, CAMS, get env() { return env; }, get world() { return world; } };
+
+if (Q.get('play')) { // by hand: pick a moment, watch it at real speed from the chase camera
+  const $ = (i) => document.getElementById(i), SET = [['sts-90', 'touchdown'], ['sts-1', 'touchdown'], ['sts-3', 'touchdown'], ['sts-90', 'pull'], ['special-eyes', 'touchdown']]; $('p').hidden = false; SET.forEach(([m, e], i) => $('k').add(new Option(`${mission(m).title}: ${e}`, i))); let run = null;
+  $('g').onclick = () => { const [id, ev] = SET[$('k').value], f = fly(mission(id)); freeze.clear(); run = null; shot({ mission: id, from: ev, t: -1.4, w: innerWidth, h: innerHeight }); run = { f, i: f.marks[ev] - 84, id, last: performance.now(), k0: f.marks[ev] }; };
+  $('f').onclick = () => freeze.start(renderer); $('c').onclick = () => freeze.clear();
+  const tick = (n) => { requestAnimationFrame(tick); if (!run) return; const dt = Math.min(0.1, (n - run.last) / 1000); run.last = n; if (freeze.active) { freeze.update(dt); freeze.render(renderer); return; } run.i = Math.min(run.f.frames.length - 1, run.i + dt * 60); copyState(run.f.frames[run.i | 0], st); orb.update(st, dt, st.t, env); camera('chase', innerWidth, innerHeight, st); fx.update(st, dt, st.t, cam, env); world.update(cam, st, dt, st.t); renderer.render(scene, cam); $('o').textContent = `${fx.stats.particles} particles, ${fx.stats.coverage.toFixed(1)} screens`; }; requestAnimationFrame(tick);
+}
+window.READY = true;
+</script>

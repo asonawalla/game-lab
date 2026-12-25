@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><title>sky dev</title>
+<style>html,body{margin:0;background:#222;color:#ddd;font:13px system-ui}canvas{display:block}#c{position:fixed;left:8px;bottom:8px;background:#0008;padding:6px 8px;border-radius:4px}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="v"></canvas><div id="c" hidden></div>
+<script type="module">
+// Sky lab. In the console:  look({site:'ksc',rwy:'33',t:7.5,day:60,vis:15000,cover:.15,base:1200,top:2000}, {y:3000,az:0,pitch:-5,fov:55})
+//   sheet('rows of [scene,view]') renders many small views into one canvas for art direction. az is degrees from the runway heading, or 'sun' / 'anti'.
+import * as THREE from 'three';
+import { computeEnv } from '/src/world/env.js';
+import { applyAtmosphere, atmosphereUniforms } from '/src/world/atmosphere.js';
+import { createSky } from '/src/world/sky.js';
+import { SITES } from '/src/world/sites.js';
+let createClouds = null, MISSIONS = [];
+try { ({ MISSIONS } = await import('/src/game/missions.js')); } catch (e) { console.log('no missions yet', e); }
+try { ({ createClouds } = await import('/src/world/clouds.js')); } catch (e) { console.log('no clouds yet', e); }
+
+export const SCENES = {
+  hazy:   { site: 'ksc', rwy: '33', t: 7.5, day: 60, vis: 14000, cover: 0.12, base: 900, top: 1500 },
+  noon:   { site: 'ksc', rwy: '15', t: 12, day: 120, vis: 35000, cover: 0.35, base: 1300, top: 2500 },
+  mojave: { site: 'edw', rwy: '22', t: 15, day: 104, vis: 90000, cover: 0 },
+  gypsum: { site: 'wsh', rwy: '17', t: 8, day: 89, vis: 22000, cover: 0 },
+  sunset: { site: 'ksc', rwy: '33', t: 17.75, day: 80, vis: 28000, cover: 0.25, base: 1300, top: 2400 },
+  dawn:   { site: 'ksc', rwy: '15', t: 5.67, day: 80, vis: 28000, cover: 0.2, base: 1300, top: 2100 },
+  night:  { site: 'ksc', rwy: '15', t: 1.5, day: 60, vis: 28000, cover: 0.2, base: 1300, top: 2100 },
+  deck:   { site: 'ksc', rwy: '33', t: 10, day: 40, vis: 20000, cover: 0.85, base: 1500, top: 2100 },
+  low:    { site: 'ksc', rwy: '33', t: 8.5, day: 20, vis: 7000, cover: 1, base: 420, top: 900 },
+};
+const canvas = document.getElementById('v');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setPixelRatio(1); renderer.autoClear = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 16 / 9, 2, 200000);
+const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(sun, hemi);
+
+// --- stand-in ground: patchy land, a lagoon-ish band, runway, ridge line 55 km out, test solids
+const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d');
+g.fillStyle = '#8b8b8b'; g.fillRect(0, 0, 512, 512); let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 2600; i++) { const v = 95 + rnd() * 90 | 0; g.fillStyle = `rgba(${v},${v + 4},${v - 4},.35)`; const r = 3 + rnd() * 26; for (const ox of [0, 512, -512]) for (const oy of [0, 512, -512]) if ((!ox || rnd() < 2)) g.fillRect(0, 0, 0, 0); g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, r, r * (0.3 + rnd()), rnd() * 3, 0, 7); g.fill(); }
+const gt = new THREE.CanvasTexture(cv); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.repeat.set(60, 60); gt.anisotropy = 8;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400000, 400000).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ map: gt }))); ground.position.y = -0.5; scene.add(ground);
+const near = new THREE.Mesh(new THREE.PlaneGeometry(12000, 14000).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ map: gt.clone(), color: 0xf4f4f4 }))); near.material.map.repeat.set(24, 28); near.position.set(0, -0.2, -2000); scene.add(near);
+const rw = new THREE.Mesh(new THREE.PlaneGeometry(91, 4572).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0xb9b6ae }))); rw.position.set(0, 0, -2286); scene.add(rw);
+const ridge = new THREE.BufferGeometry(); { const p = [], n = 220; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, R = 55000 + 9000 * Math.sin(a * 5), h = 500 + 900 * Math.abs(Math.sin(a * 9) * Math.sin(a * 23 + 1)) + 200 * Math.sin(a * 61); p.push(Math.cos(a) * R, h, Math.sin(a) * R, Math.cos(a) * (R - 7000), -50, Math.sin(a) * (R - 7000)); } const idx = []; for (let i = 0; i < n; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); ridge.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); ridge.setIndex(idx); ridge.computeVertexNormals(); }
+const hills = new THREE.Mesh(ridge, applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0x77695a, side: THREE.DoubleSide, flatShading: true }))); scene.add(hills);
+const props = new THREE.Group(); scene.add(props);
+const white = applyAtmosphere(new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.55 })), black = applyAtmosphere(new THREE.MeshStandardMaterial({ color: 0x16171a, roughness: 0.6 }));
+const s1 = new THREE.Mesh(new THREE.SphereGeometry(6, 32, 20), white), s2 = new THREE.Mesh(new THREE.BoxGeometry(9, 9, 9), black), s3 = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 26, 20), white);
+s1.position.set(-12, 0, 0); s2.position.set(4, -1, 0); s3.position.set(18, 4, 0); props.add(s1, s2, s3);
+
+const colors = { ksc: 0x6f7f5a, edw: 0xc9ab84, wsh: 0xf3eee2 };
+let sky = null, clouds = null, env = null, curKey = '';
+function setScene(name) {
+  const mis = typeof name === 'string' && MISSIONS.find((m) => m.id === name); // a mission id works as a scene name too
+  const s = mis ? { site: mis.site, rwy: mis.runway, mission: mis.id } : typeof name === 'string' ? SCENES[name] : name, k = JSON.stringify(s); if (k === curKey) return env; curKey = k;
+  const site = SITES[s.site], t0 = performance.now();
+  env = mis ? computeEnv(mis, site, site.runways[s.rwy]) : computeEnv({ id: 'dev', timeOfDay: s.t, dayOfYear: s.day, visibilityM: s.vis, clouds: { cover: s.cover, baseM: s.base, topM: s.top, cirrus: s.cirrus }, wind: { kt: s.wind ?? 10, fromDeg: s.from ?? 200 } }, site, site.runways[s.rwy]);
+  const t1 = performance.now();
+  if (!sky) { sky = createSky({ env, renderer }); scene.add(sky.group); } else sky.setEnv(env);
+  if (createClouds) { if (!clouds) { clouds = createClouds({ env, renderer, quality: window.QUALITY || 'high' }); scene.add(clouds.group); } else clouds.setEnv(env); }
+  sun.position.copy(env.lightDir); sun.color.copy(env.lightColor); hemi.color.copy(env.ambientSky); hemi.groundColor.copy(env.ambientGround);
+  renderer.toneMappingExposure = env.exposure;
+  ground.material.color.set(colors[s.site]); near.material.color.set(colors[s.site]);
+  window.env = env; window.timing = { env: t1 - t0, build: performance.now() - t1 };
+  return env;
+}
+function place(v, aspect) {
+  const e = env; cam.fov = v.fov ?? 55; cam.aspect = aspect; cam.updateProjectionMatrix();
+  let az = v.az ?? 0; const S = (e.lightDir === e.sunDir || e.sunElev > -0.3 ? e.sunAz : Math.atan2(e.moonDir.x, -e.moonDir.z)) * 180 / Math.PI;
+  if (az === 'sun') az = S; else if (az === 'anti') az = S + 180; else if (az === 'side') az = S + 90;
+  cam.position.set(v.x ?? 0, v.y, v.z ?? 3000); const a = az * Math.PI / 180, p = (v.pitch ?? 0) * Math.PI / 180;
+  cam.rotation.set(p, -a, (v.roll ?? 0) * Math.PI / 180, 'YXZ'); cam.updateMatrixWorld(true);
+  props.visible = v.props !== false; props.position.set(0, -14, -70).applyMatrix4(cam.matrixWorld); if (props.position.y < 9) props.position.y = 9; props.rotation.y = cam.rotation.y;
+}
+let T = 0, last = null;
+const vel = new THREE.Vector3();
+function draw(v, x, y, w, h) {
+  place(v, w / h); vel.set(0, -45, -120).applyAxisAngle(new THREE.Vector3(0, 1, 0), cam.rotation.y);
+  sky.update(cam, 0.016, T); clouds?.update(cam, 0.016, T, vel, true);
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true); renderer.clear(); renderer.render(scene, cam);
+}
+window.look = (s, v, w = innerWidth, h = innerHeight) => { last = [s, v]; setScene(s); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, true); renderer.info.reset(); draw(v, 0, 0, w, h); const r = renderer.info; return { calls: r.render.calls, tris: r.render.triangles, tex: r.memory.textures, geo: r.memory.geometries, timing: window.timing }; };
+window.sheet = (cells, cols = 3, w = 420, h = 236) => { const rows = Math.ceil(cells.length / cols); renderer.setSize(cols * w, rows * h, true); renderer.setScissorTest(false); renderer.clear(); cells.forEach(([s, v], i) => { setScene(s); draw(v, (i % cols) * w, (rows - 1 - (i / cols | 0)) * h, w - 2, h - 2); }); return cells.length; };
+window.lab = { THREE, MISSIONS, computeEnv, applyAtmosphere, SITES, renderer, scene, cam, get env() { return env; }, get sky() { return sky; }, get clouds() { return clouds; }, atmosphereUniforms, SCENES, setT: (t) => (T = t), step: (dt) => { T += dt; } };
+renderer.info.autoReset = false;
+look('noon', { y: 3000, az: 0, pitch: -6 });
+// Mouse: drag to look, wheel to change height, only while interacting (render on demand).
+let dragging = false; const st = { y: 3000, az: 0, pitch: -6 };
+canvas.addEventListener('pointerdown', () => (dragging = true)); addEventListener('pointerup', () => (dragging = false));
+addEventListener('pointermove', (e) => { if (!dragging) return; st.az -= e.movementX * 0.15; st.pitch = Math.max(-89, Math.min(89, st.pitch + e.movementY * 0.15)); look(last[0], { ...last[1], ...st }); });
+addEventListener('wheel', (e) => { st.y = Math.max(3, Math.min(28000, st.y * Math.exp(e.deltaY * 0.001))); look(last[0], { ...last[1], ...st }); });
+window.READY = true;
+</script>

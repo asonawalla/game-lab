@@ -490,6 +490,79 @@ window.GAME_LAB = {
         "The last review of the history, including the lines changed late, was done from the model's memory, without looking up sources."
       ],
       "dir": "experiments/010-ten-minute-empire"
+    },
+    {
+      "id": "011-wheels-stop",
+      "title": "Wheels Stop",
+      "tagline": "Land the Space Shuttle. It has no engines, so you get one try.",
+      "date": "2026-12-22",
+      "model": {
+        "name": "Claude Opus 5.6",
+        "id": "claude-opus-5-6"
+      },
+      "reasoning_effort": "xhigh",
+      "harness": "Claude Code, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I want you to create a browser-based (for desktop) 3d game based around landing the space shuttle.  It should be somewhat of a \"sim-cade\" game, fun but still based in reality and requiring a bit of skill and fidelity to real flight.  It should be heavily playtested through mutliple rounds, playtesters should attempt to push the game to its limits in order to break it, then the holes should be patched.  The game should be visually interesting but also be heavily optimized for performance.  Finally, it should be delightful, users should have a good time and want to come back for replay.  Use as many agents as you need to get this right on the first try.",
+          "minutes": 1030
+        },
+        {
+          "text": "Can you please adapt this so I can play on my iPhone Duo?  I feel like it would look great on that",
+          "minutes": 425,
+          "result": "Added touch controls for every way the phone folds: a stick, a speedbrake lever and one large button for gear, chute and brakes. Held upright, the lower half becomes a flight deck."
+        },
+        {
+          "text": "This is fun good work but it’s just the final approach, I want the option to fly the much longer approach as well.",
+          "minutes": 275,
+          "result": "Every mission outside practice can now start at the final approach (two minutes), at the turn (four) or 60 miles out at Mach 2.5 and 83,000 ft (seven). The computer can fly the quiet part at four times the speed."
+        },
+        {
+          "text": "𝗧𝗲𝘅𝘁\n- Delete all text the user can act without. Don't over-explain, especially with sublabels\n- Use words customers understand, with one term per concept on every surface. Don't leak codebase details or tech jargon into the UI.\n- Put helpful but secondary explanations in tooltips, not directly on the page as sublabels or walls of text\n- Show each fact once per page\n-  HTML inputs only need 1 label. Don't add a sublabel except when displaying an error code\n- Write plain, literal copy. No slogans, cute headings, or \"X, not Y\" phrasing.\n- Buttons name the exact action (\"Create X\", not \"Submit\").\n- No eyebrow labels, zero-padded numbering (\"01\", \"02\"), or all caps.\n- Never join words with separator characters (`word · word`, `a | b`). Use a layout that fits the content.\n\n𝗟𝗲𝘀𝘀 𝗨𝗜\n\n- Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user with text or busy UI\n- Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.\n- Use the fewest borders possible, and never nest them.\n- Never use a colored left border as an accent.\n- Use a badge only for an exception the user must notice, never for the default case or plain metadata.\n- Use color only for meaning.\n- No glows, gradients, pulsing dots, or decorative icons.\n- Never use `IconSparkles`. Pick an icon that matches the meaning.\n- Hide a section that doesn't apply. Show an empty state with a CTA only when the user can add the missing data.\n\n𝗟𝗮𝘆𝗼𝘂𝘁\n- Use the proximity principle in all designs: related items sit close together, and larger gaps between groups give the page visual breaks.\n- Put each control next to the thing it changes.\n- Keep the main content above the fold on a 14-inch laptop, and check narrow widths.\n- Give each view one dominant element.\n- Use the shared page container. Inside it, use the available width before wrapping or truncating, and don't add extra max widths to text.\n- Align items exactly, and give sibling controls the same size.\n- No layout shift: reserve space for loading, hover, and selected states, and never change font weight on selection.\n\n𝗕𝗲𝗵𝗮𝘃𝗶𝗼𝗿\n- Make the full row clickable, with a cue that is visible before hover.\n- Show a summary first, and cap long lists with \"Show more\".\n- Use one skeleton that matches the final layout. Never chain skeletons or flash an empty state while loading.\n- Use one filled primary button per view.\n- Never nest modals. Find or propose a different mechanism.\n- Keep tabs and filters in the URL so views are shareable and survive a refresh.\n\n𝗖𝗼𝗻𝘀𝗶𝘀𝘁𝗲𝗻𝗰𝘆\n- Reuse the existing component, and apply each change to all sibling pages.\n- Keep pages simple but not bland, with one strong visual anchor.\n- Show logos instead of words whenever possible for brands, dependencies, and integrations.\n- Use monospace only for literal machine text (code, commands, IDs) and the existing button and badge themes. Dropdown and menu options use the body font.\n- Draw charts with straight lines and square marks. Always show isolated points.\n\n𝗣𝗮𝗽𝗲𝗿/𝗙𝗶𝗴𝗺𝗮/𝗦𝘂𝗯𝗳𝗿𝗮𝗺𝗲 𝗮𝗻𝗱 𝗽𝗿𝗼𝗰𝗲𝘀𝘀\n- For a large redesign, draw about 3 structurally different options in the design tool, then wait for a choice before coding.\n- Study Mobbin or an alternative to find inspiration and best practices.\n- Critique your own screen, then delete more, before showing it.\n- When removing UI, clean up any obsolete plumbing and zombie code wherever necessary.",
+          "minutes": 40,
+          "result": "Led to three drawn versions of a new interface to choose from. The game itself did not change yet."
+        },
+        {
+          "text": "Go with your recommendations",
+          "minutes": 707,
+          "result": "Rebuilt the whole interface to those rules. The flight path on a map became the menu, and the parked shuttle fills the screen after a landing. Ranks, streaks, jokes, the briefing and the setting for units were removed."
+        }
+      ],
+      "play": "dist/index.html",
+      "cover": "cover.png",
+      "cover_alt": "The view from the shuttle's cockpit at sunrise, 1,000 ft above the ground. Green flight figures float over the runway ahead, and a toy crocodile in an orange flight suit hangs beside the window.",
+      "controls": [
+        {
+          "input": "Keyboard",
+          "how": "Arrow keys or WASD to fly; Down raises the nose. E opens and Q closes the speedbrake. G lowers the landing gear, Space opens the drag chute and B brakes. C changes the view, L pressed twice lets the computer land and Esc pauses."
+        },
+        {
+          "input": "Touch",
+          "how": "Put your thumb in the lower right corner to fly; pull down to raise the nose. The large button is the landing gear, then the chute, then the brakes. The lever is the speedbrake."
+        },
+        {
+          "input": "Gamepad",
+          "how": "Left stick to fly; pull back to raise the nose. The right trigger opens the speedbrake and the left one closes it. A lowers the landing gear, X opens the drag chute and B brakes."
+        }
+      ],
+      "built": [
+        "Glide a 100-ton shuttle to a stop at Kennedy, Edwards or White Sands: dive at 300 knots, raise the nose at 2,000 ft, lower the wheels at 300 ft and touch down gently. Keep the flight path on the diamond in the green display, which follows the real one.",
+        "Sixteen missions: three for practice, nine based on real flights, and four with something wrong, such as a jammed speedbrake or no display. There is also a daily mission and free flight. A landing earns up to three stars and shows where the points went. You can watch a replay, or fly beside your best landing.",
+        "One self-contained page, built with three.js. The scenery, the shuttle, the music and the sounds are made by code. The radio voices come from a speech synthesizer."
+      ],
+      "checked": [
+        "717 automated tests pass, covering the flight model, scoring, controls, display and interface.",
+        "The computer landed every mission from every start in the built page. Simulated beginners, average pilots and experts flew the game to set its difficulty.",
+        "AI testers played in several rounds and tried to break it: three rounds before the first delivery, and at least one after each later change. What they found was fixed.",
+        "The built page ran in Chrome, in a locked-down frame and in WebKit, Safari's engine. All five window shapes were looked at in screenshots, and text contrast was measured."
+      ],
+      "unchecked": [
+        "It was not tried on a real iPhone Duo or in the Safari app. Touch was simulated.",
+        "The machine had no graphics chip, so the real frame rate is unknown.",
+        "The model never heard the sound.",
+        "If the shuttle stops far out in the desert beside the runway at Edwards, the words on the landing screen can be hard to read."
+      ],
+      "dir": "experiments/011-wheels-stop"
     }
   ]
 };

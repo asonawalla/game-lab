@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Touch bench</title>
+<!-- The controls on the glass in every state, over a painted picture. Resize the window: the layout follows.
+     ?bg=sand|dusk|night|<image url>  &s=<state>  &lefty=1  &night=0..1  &low=0..1  &inset=t,r,b,l  &crease=<px>  &hint=<text>  &caption=<text>
+     states: rest pull ask ease eased bank gear hold moving down chute out easy brake braking hand auto fail fail2 skip steer nose pad (several with +), and with &first the thumb that shows how: teach asked boards
+     ?sheet=sizes|states|night|lefty|inset  many of them next to each other, each in a frame of its own size; &size=669x867 for the states of one shape
+     Console: touchDev.touch, touchDev.set('gear'), touchDev.view, touchDev.info, touchDev.layout -->
+<link rel="stylesheet" href="/src/ui/fonts.css">
+<link rel="stylesheet" href="/src/ui/ui.css">
+<link rel="stylesheet" href="/src/ui/touch.css">
+<style>.sheet { overflow: auto; background: #333; } .sheet main { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px; } .sheet iframe { border: 0; display: block; } .sheet p { margin: 0 0 3px; font: 12px sans-serif; color: #ccc; } #bg { position: fixed; inset: 0; background: #0c0f14; } #bg div { position: absolute; left: 0; top: 0; right: 0; background: #cba 50% 50% / cover; } #bg i { position: absolute; border: 1.5px solid #58ff9a; background: #04140a; border-radius: 2px; } #bg i::after { content: ''; position: absolute; inset: 18% 48%; border-left: 2px solid #58ff9a; transform: rotate(14deg); }</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<div id="bg"><div></div><i></i></div>
+<div id="ui"></div>
+<script type="module">
+import { createUI } from '/src/ui/ui.js';
+import { createTouch } from '/src/ui/touch.js';
+import { Input } from '/src/game/input.js';
+import { computeLayout, createLayout, creaseOf } from '/src/shared/layout.js';
+import { createProgress } from '/src/game/progress.js';
+import { createState, PHASE, GEAR, CHUTE } from '/src/shared/state.js';
+import { FT2M, KT2MS } from '/src/shared/units.js';
+
+if (new URLSearchParams(location.search).has('sheet')) sheet(new URLSearchParams(location.search)); else bench();
+function sheet(q) {
+  const SIZES = ['951x585', '669x867', '594x368', '382x580', '385x571', '951x530', '669x810', '594x330', '382x530', '393x660', '734x343', '320x460'], ALL = ['rest', 'ask', 'pull', 'ease', 'eased', 'bank', 'gear', 'hold', 'moving', 'down', 'chute', 'out', 'nose', 'steer', 'easy', 'brake', 'braking', 'hand', 'auto', 'fail', 'fail2', 'skip', 'fast', 'pad'];
+  const kind = q.get('sheet') || 'sizes', only = q.get('size'), list = kind === 'states' ? (q.get('s')?.split(',') || ALL).map((s) => [only || '382x580', `s=${s}`, s]) : (only ? only.split(',') : SIZES).map((z) => [z, `s=${q.get('s') || 'rest'}${kind === 'lefty' ? '&lefty=1' : ''}${kind === 'inset' ? `&inset=${+z.split('x')[0] > +z.split('x')[1] ? '0,34,21,34' : '47,0,34,0'}` : ''}`, z]);
+  const pass = ['bg', 'night', 'hint', 'caption', 'who', 'toast', 'lefty', 'first', 'calm', 'low'].filter((k) => q.has(k)).map((k) => `&${k}=${encodeURIComponent(q.get(k))}`).join('') + (kind === 'night' ? '&bg=night' : ''), main = document.createElement('main');
+  for (const [z, s, name] of list) { const [w, h] = z.split('x'), p = document.createElement('p'), f = document.createElement('iframe'), d = document.createElement('div'); p.textContent = name; f.width = w; f.height = h; f.src = `?${s}${pass}`; d.append(p, f); main.append(d); }
+  document.body.classList.add('sheet'); $0('#bg').remove(); $0('#ui').remove(); document.body.append(main);
+}
+function $0(q) { return document.querySelector(q); }
+
+function bench() {
+const qs = new URLSearchParams(location.search), $ = (q) => document.querySelector(q), mem = new Map(), log = [];
+const progress = createProgress({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) });
+if (!qs.has('first')) progress.markSeen('thumb');
+const SKY = { sand: 'linear-gradient(#5e93c4, #cfdde3 38%, #d8c49c 40%, #cdb283 70%, #b99a6b)', dusk: 'linear-gradient(#33406c, #c9847a 42%, #e8b48c 47%, #4d4a4c 48%, #28282c)', night: 'linear-gradient(#04060d, #0c1322 46%, #06080b 48%, #020304)' };
+const bg = qs.get('bg') || 'sand', view = createState(), input = new Input(), info = { device: 'touch', chute: true, assist: 'pilot', coach: true, replay: false, outside: false, seated: true, low: Number(qs.get('low') || 0), mission: '', pull: 0, night: Number(qs.get('night') ?? (bg === 'night' ? 1 : bg === 'dusk' ? 0.5 : 0)), canSkip: false, skipping: false, rate: 1 };
+$('#bg div').style.background = SKY[bg] || `#000 url(${bg}) 50% 50% / cover`;
+const ui = createUI($('#ui'), { progress, sound() {} }), act = (a) => { log.push(a); if (a === 'gear') { view.gear = GEAR.TRANSIT; setTimeout(() => { view.gear = GEAR.DOWN; }, 1500); } if (a === 'chute') view.chute = CHUTE.REEFED; if (a === 'sbAuto') view.speedbrakeAuto = !view.speedbrakeAuto; };
+const touch = createTouch($('#ui'), { input, act, sound() {}, settings: progress.settings }), layout = createLayout();
+function base() { Object.assign(view, { t: 20, phase: PHASE.OGS, radAlt: 9000 * FT2M, eas: 300 * KT2MS, gs: 160, vs: -50, gamma: -0.35, gear: GEAR.UP, gearPos: 0, chute: CHUTE.STOWED, wowMain: false, wowNose: false, speedbrakeAuto: true, speedbrake: 0.42, speedbrakeCmd: 0.45, brake: 0, autopilot: false, caution: '', failures: [] }); view.vel.z = -150; view.pos.x = 0; view.guid.flareCue = 0; view.guid.gammaCmd = -0.35; info.canSkip = info.skipping = false; info.mission = ''; ui.resetFlight(); touch.release(); }
+const roll = () => { view.phase = PHASE.ROLLOUT; view.gear = GEAR.DOWN; view.gearPos = 1; view.radAlt = 0; view.wowMain = true; view.vs = 0; view.gamma = 0; view.eas = view.gs = 92; view.t = 90; touch.update(view, info); };
+const tap = (part, id, dx = 0, dy = 0) => { const c = touch.hand, L = layout, p = part === 'stick' ? L.stick : part === 'big' ? L.action : { x: L.lever.x + 24, y: L.lever.y + 60 }; c.down(id, part, p.x, p.y); for (let i = 1; i <= 10; i++) c.move(id, p.x + dx * i / 10, p.y + dy * i / 10); };
+const STATES = {
+  rest() {}, pull() { Object.assign(view, { phase: PHASE.PREFLARE, radAlt: 1700 * FT2M }); view.guid.flareCue = 1; view.guid.gammaCmd = -0.2; tap('stick', 1, 0, 0.7 * layout.stick.r); }, ask() { Object.assign(view, { phase: PHASE.PREFLARE, radAlt: 1700 * FT2M }); view.guid.flareCue = 1; view.guid.gammaCmd = -0.2; }, bank() { tap('stick', 1, 0.8 * layout.stick.r, 0.25 * layout.stick.r); },
+  gear() { view.radAlt = 300 * FT2M; view.eas = 130; }, hold() { tap('big', 2); touch.hand.up(2); }, moving() { view.radAlt = 260 * FT2M; view.gear = GEAR.TRANSIT; view.gearPos = 0.5; }, down() { view.radAlt = 60 * FT2M; view.gear = GEAR.DOWN; view.gearPos = 1; view.speedbrake = view.speedbrakeCmd = 0.2; },
+  chute() { roll(); }, out() { roll(); view.chute = CHUTE.FULL; }, brake() { roll(); view.wowNose = true; view.chute = CHUTE.FULL; view.gs = 66; }, braking() { STATES.brake(); touch.update(view, info); view.t += 1; touch.update(view, info); tap('big', 2); view.brake = 1; }, easy() { roll(); view.chute = CHUTE.FULL; touch.update(view, info); view.t += 1; touch.update(view, info); tap('big', 2); view.brake = 0.4; }, nose() { roll(); view.eas = 90; view.chute = CHUTE.FULL; view.pitch = 0.15; }, steer() { roll(); view.wowNose = true; view.chute = CHUTE.FULL; view.pos.x = 9; view.vel.x = 1; },
+  hand() { view.speedbrakeAuto = false; view.speedbrakeCmd = 0.7; view.speedbrake = 0.55; }, auto() { view.autopilot = true; }, fail() { view.failures = ['NAV_BIAS']; }, fail2() { view.failures = ['SB_STUCK', 'HYD_SLOW']; }, ease() { Object.assign(view, { phase: PHASE.PREFLARE, radAlt: 400 * FT2M, vs: 5 }); view.guid.flareCue = 1; view.gamma = 0.02; view.guid.gammaCmd = -0.05; tap('stick', 1, 0, 0.4 * layout.stick.r); }, eased() { STATES.ease(); touch.release(); },
+  teach() { info.mission = 'drill-flare'; view.radAlt = 3500 * FT2M; }, asked() { info.mission = 'sts-41b'; STATES.ask(); }, boards() { info.mission = 'drill-speed'; view.speedbrakeAuto = false; view.speedbrake = view.speedbrakeCmd = 0.1; view.t = 1; }, skip() { info.canSkip = true; }, fast() { info.canSkip = info.skipping = true; info.rate = 4; }, pad() { info.device = 'pad'; },
+};
+let state = qs.get('s') || 'rest';
+function set(name) { state = name; base(); touch.update(view, info); touch.show(true); for (const n of name.split(/[+ ]/)) STATES[n]?.(); tick(); }
+function fit() {
+  const w = innerWidth, h = innerHeight, [top, right, bottom, left] = (qs.get('inset') || '0,0,0,0').split(',').map(Number);
+  computeLayout({ w, h, touch: true, insets: { top, right, bottom, left }, crease: Number(qs.get('crease')) || creaseOf({ w, h, screenW: Math.min(w, h) > 480 ? 669 : 466, screenH: Math.min(w, h) > 480 ? 951 : 678 }), lefty: qs.has('lefty') }, layout);
+  const d = $('#bg div').style, m = $('#bg i').style, M = layout.map; d.height = `${layout.view.h}px`; m.left = `${M.x}px`; m.top = `${M.y}px`; m.width = `${M.w - 3}px`; m.height = `${M.h - 3}px`;
+  ui.setLayout(layout); touch.setLayout(layout); set(state);
+}
+function tick() { ui.setFlightOverlay(view, info); touch.update(view, info); touch.show(true); }
+ui.boot(1); ui.hide(); addEventListener('resize', fit); fit(); setInterval(() => { view.t += 0.05; tick(); }, 50);
+if (qs.get('hint')) ui.hint(qs.get('hint')); if (qs.get('caption')) ui.caption(qs.get('caption'), qs.get('who') || 'HOUSTON', { hold: 999 }); if (qs.get('toast')) ui.toast(qs.get('toast'), { hold: 999 });
+if (qs.has('calm')) $('#ui').classList.add('calm');
+window.touchDev = { touch, ui, set, view, info, layout, input, log, progress };
+}
+</script>

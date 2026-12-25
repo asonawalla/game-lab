@@ -1,0 +1,180 @@
+/* The look of the interface (docs/INTERFACE.md, section 2): ink, paper, one orange, one family, fills instead of lines.
+   1rem is 100 px as drawn in docs/design, so .48rem reads as 48 px. On a large desktop window the shell makes the root size larger and with it everything here (ui/shape.js, scaleOf).
+   Shapes: .ui[data-shape=desk|open|hand|book|low]; .hands is every one but desk. What lies on the glass of a phone in flight is in touch.css. */
+:root {
+  font-size: 100px;
+  --ink: #16181a; --paper: #f5f5f0; --white: #fff; --row: #2a2d30; --track: #4a4d52; --quiet: #a8abae; --orange: #ff5b1f;
+  --sans: 'WS Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif; --hand: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;      /* hand: a slip of paper in the cockpit of a phone, panel.js */
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); }
+
+.ui {
+  position: fixed; inset: 0; overflow: clip /* hidden could still be scrolled, by whatever brings a line of a panel into view */; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; z-index: 10;
+  font: 400 .17rem/1.3 var(--sans); color: var(--white); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  --edge-x: .4rem; --edge-y: .4rem; --radius: .06rem; --name: .76rem; --big: .26rem;
+  --t: calc(var(--edge-y) + var(--sat, 0px)); --r: calc(var(--edge-x) + var(--sar, 0px)); --b: calc(var(--edge-y) + var(--sab, 0px)); --l: calc(var(--edge-x) + var(--sal, 0px));
+  &.hands { --edge-x: .2rem; --edge-y: .16rem; }
+  &[data-shape='open'] { --name: .56rem; } &[data-shape='book'] { --name: .6rem; } &[data-shape='hand'] { --name: .44rem; } &[data-shape='low'] { --name: .4rem; }
+}
+.ui, .ui * { box-sizing: border-box; }
+:where(.ui) :where(h1, h2, p, table, figure) { margin: 0; font-size: inherit; font-weight: inherit; }
+:where(.ui) :where(button, input) { margin: 0; border: 0; padding: 0; border-radius: 0; background: none; font: inherit; font-stretch: inherit; letter-spacing: inherit; color: inherit; }
+.ui button { cursor: pointer; pointer-events: auto; touch-action: manipulation; } .ui button:disabled { cursor: default; } .ui [hidden] { display: none; }
+.ui :focus { outline: none; } .ui.keyed :is(:focus-visible:not(.start), .start:focus-visible .plate) { outline: 2px solid var(--white); outline-offset: 2px; }
+.stage, .drawer, .screen { position: absolute; inset: 0; } .stage { isolation: isolate; } .screen { padding: var(--t) var(--r) var(--b) var(--l); }
+.icon { display: block; flex: none; width: .24rem; height: .24rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; } .icon.star { fill: currentColor; stroke: none; }
+
+/* ---------------------------------------------------------------- buttons */
+.btn { display: flex; align-items: center; justify-content: center; height: .48rem; padding: 0 .18rem; border-radius: var(--radius); font-weight: 600; line-height: 1; white-space: nowrap; }
+.btn .word { display: flex; align-items: center; gap: .02rem; }
+.btn.ink { background: var(--ink); } .btn.icon-only { flex: none; width: .48rem; padding: 0; background: var(--ink); } .btn.plain { padding: 0; }
+.btn.primary { background: var(--orange); color: var(--ink); height: .64rem; font-size: var(--big); font-weight: 700; }
+@media (hover: hover) { .btn:is(.ink, .icon-only):hover, .row:not([aria-current='true'], :disabled):hover, .choice button:not([aria-checked='true']):hover, .tabs button:not([aria-selected='true']):hover { background: var(--track); } }
+
+/* ---------------------------------------------------------------- rows */
+.rows { display: flex; flex-direction: column; gap: .04rem; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: .12rem; width: 100%; min-height: .54rem; flex: none; padding: 0 .14rem 0 .16rem; border-radius: var(--radius); background: var(--row); font-weight: 600; text-align: left; white-space: nowrap; }
+.row[aria-current='true'] { background: var(--paper); color: var(--ink); } .row.quiet:not([aria-current='true']), .row:disabled { color: var(--quiet); }
+.row .word { white-space: normal; } .end { display: flex; align-items: center; gap: .12rem; flex: none; } .end .icon { width: .2rem; height: .2rem; } .stars { display: flex; gap: .02rem; } .end .value { min-width: .46rem; text-align: right; font-feature-settings: 'tnum'; }
+
+.set { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .16rem; width: 100%; min-height: .54rem; border-radius: var(--radius); text-align: left; }
+.sets + .sets { margin-top: .28rem; } :is(.set, .fact) + .row { margin-top: .16rem; }
+.switch { position: relative; flex: none; width: .56rem; height: .32rem; border-radius: var(--radius); background: var(--track); } .switch::before { content: ''; position: absolute; left: .06rem; top: .06rem; width: .2rem; height: .2rem; border-radius: .02rem; background: var(--white); }
+[aria-checked='true'] > .switch { background: var(--paper); } [aria-checked='true'] > .switch::before { translate: .24rem 0; background: var(--ink); }
+.set:has(> .choice) { align-items: baseline; & .word { margin: .13rem 0 .06rem; } }      /* a label that stands above its answers is nearer to them than to the row before */
+.choice { display: flex; max-width: 100%; border-radius: var(--radius); background: var(--row); } .choice.grid { display: grid; grid-template-columns: repeat(var(--columns), 1fr); } .choice.grid button { padding: 0; } .choice.filled button { flex: 1 0 auto; padding: 0; }      /* kit.js counts: all of them in one row wherever that can be, else in full lines */
+.choice button { flex: none; min-width: .48rem; height: .48rem; padding: 0 .12rem; border-radius: var(--radius); font-weight: 600; white-space: nowrap; } .set > :is(.grid, .filled) { width: 100%; } .set:has(> .grid, > .filled) { padding-bottom: .1rem; } .choice.loose { display: flex; width: max-content; max-width: none; & button { flex: none; min-width: 0; padding: 0 .12rem; } } .choice button[aria-checked='true'] { background: var(--paper); color: var(--ink); }
+.slider { display: flex; align-items: center; flex: none; width: 2.4rem; touch-action: pan-y; } .set:has(> .slider) { flex-wrap: nowrap; } .slider output { flex: none; width: .6rem; text-align: right; font-feature-settings: 'tnum'; white-space: nowrap; }
+[data-shape='hand'] [data-key='start'] .grid { grid-template-columns: 1fr 1fr; & button { white-space: normal; line-height: 1.1; } }      /* two by two there as well: the longest answer has two lines */
+.free .slider { width: 2.64rem; } .free .slider output { width: .92rem; }      /* times and pounds */ [data-shape='hand'] .slider { width: 1.86rem; } [data-shape='hand'] .free .slider { width: 2.32rem; }
+.range { position: relative; flex: 1; min-width: 1rem; height: .48rem; } .range::before, .range::after { content: ''; position: absolute; left: 0; right: 0; top: .2rem; height: .08rem; border-radius: .02rem; background: var(--track); } .range::after { right: calc((100% - .2rem) * (1 - var(--at)) + .1rem); background: var(--paper); }
+.range input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; border-radius: var(--radius); appearance: none; -webkit-appearance: none; cursor: pointer; pointer-events: auto; }
+.hands .range input { pointer-events: none; }      /* kit.js reads the finger itself: up and down belongs to the page */
+.range input::-webkit-slider-runnable-track { height: .2rem; background: none; } .range input::-moz-range-track { height: .2rem; background: none; }
+.range input::-webkit-slider-thumb { -webkit-appearance: none; width: .2rem; height: .2rem; border-radius: .02rem; background: var(--white); } .range input::-moz-range-thumb { width: .2rem; height: .2rem; border: 0; border-radius: .02rem; background: var(--white); }
+
+/* ---------------------------------------------------------------- the panel: beside the picture where there is room for both, else over all of it */
+.panel {
+  --w: 5.2rem; --pl: var(--edge-x); --pr: var(--r); --list: calc(var(--w) - var(--pl) - var(--pr));
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--w); display: flex; flex-direction: column; background: var(--ink); pointer-events: auto;
+  [data-shape='open'] & { --w: 50vw; } :is([data-shape='hand'], [data-shape='book'], [data-shape='low']) & { --w: 100vw; --pl: var(--l); }
+  &.missions { right: auto; left: 0; --pl: var(--l); } .ui:is([data-shape='desk'], [data-shape='open']) &.missions { --pr: var(--edge-x); }
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: .08rem; flex: none; padding: var(--t) var(--pr) 0 var(--pl); min-height: calc(var(--t) + .48rem); } .panel-head h2 { font-size: var(--big); font-weight: 700; line-height: 1; }
+.tabs { flex: 1; display: flex; } .tabs button { flex: 1 1 0; min-width: 0; height: .48rem; border-radius: var(--radius); font-weight: 600; white-space: nowrap; } .tabs button[aria-selected='true'] { background: var(--paper); color: var(--ink); } [data-shape='hand'] .tabs { margin-right: -.08rem; }
+.panel-head:has(.tabs) { container-type: inline-size; } @container (max-width: 400px) { .tabs { font-stretch: 80%; & button { min-width: max-content; padding: 0 .07rem; } } }      /* the folded phone, and the open one when the camera takes a piece off its side */
+.panel-body { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: .12rem; padding: .04rem 0 var(--b) var(--pl); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--track) transparent; }
+.panel-body > * { flex: none; width: var(--list); }      /* and not 100%: a scroll bar comes and goes in the clear edge, and moves nothing */
+.panel-foot { flex: none; padding: .08rem var(--pr) var(--b) var(--pl); } .panel-foot .btn { width: 100%; } .panel:has(> .panel-foot:not([hidden])) .panel-body { padding-bottom: .08rem; }
+[data-shape='low'] :is(.free, .pause) .panel-foot { position: absolute; top: var(--t); right: var(--pr); padding: 0; & .btn { width: 1.6rem; height: .48rem; } } [data-shape='low'] .free .panel-foot { right: calc(var(--pr) + .56rem); }      /* so low a window has no room for a foot */
+.daily { margin-top: auto; padding-top: .28rem; } .legal { margin-top: .28rem; } :is([data-shape='desk'], [data-shape='open']) .settings .sets:first-child { margin-top: .12rem; }
+.fact { display: grid; grid-template-columns: var(--first, 1.24rem) minmax(0, 1fr); padding: .06rem 0; } .fact b { display: flex; gap: .08rem; padding-right: .12rem; font-weight: 600; } .symbols .fact { --first: 1.52rem; } .keys .fact { --first: 56%; } .choice + .keys { margin-top: .16rem; } .fact span, .goal span, .sums th { text-wrap: pretty; }
+.fact svg { flex: none; width: .4rem; height: .4rem; margin: -.09rem 0; fill: none; stroke: currentColor; stroke-width: 2; }
+.ui kbd { display: inline-block; min-width: .28rem; margin: -.02rem .06rem -.02rem 0; padding: .02rem .08rem; border-radius: var(--radius); background: var(--row); font: inherit; font-weight: 600; text-align: center; white-space: nowrap; }
+.touchdowns { position: relative; flex: 1; min-height: 2.4rem; margin-top: .08rem; padding-right: .96rem; display: flex; } .ground { position: relative; flex: 1; background: var(--row); border-radius: var(--radius); } .ground i, .best { position: absolute; bottom: calc(var(--at) * 100%); translate: 0 50%; } .best { right: 0; }
+.ground .middle { left: 50%; top: 0; bottom: 0; width: .02rem; translate: -50%; background: var(--track); } .ground .aim { left: 0; right: 0; height: .02rem; background: var(--white); } .ground .spot { left: calc(var(--side) * 100%); width: .12rem; height: .12rem; translate: -50% 50%; background: var(--white); } .ground .last { background: var(--orange); }
+.goal { display: flex; align-items: center; justify-content: space-between; gap: .16rem; padding: .1rem 0; }
+
+/* ---------------------------------------------------------------- the map */
+.menu[data-tone='light'] .name { color: var(--ink); }
+.cover { position: absolute; inset: 0; background: var(--ink); opacity: 0; transition: opacity .25s; } .dark .cover { opacity: 1; } .calm .cover { transition: none; } .dark :is(.plate, .menu-button, .locked) { background: var(--row); }      /* ink on ink */
+.route { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--white); stroke-linejoin: miter; stroke-miterlimit: 3; } .route .before { stroke-width: .03rem; } .route .way { stroke: var(--orange); stroke-width: .05rem; } .route .runway { stroke-width: .1rem; } .shut .way { stroke: var(--white); stroke-width: .03rem; }
+.name { font-size: var(--name); font-weight: 700; font-stretch: 80%; line-height: .96; letter-spacing: -.01em; margin: -.105em 0 0 -.04em; }      /* the letters and not their line stand on the clear edge */
+.menu .name { position: absolute; left: var(--l); top: var(--t); } .menu .name button { display: block; text-align: left; white-space: nowrap; } .name span { display: block; }
+.name .icon { display: inline-block; vertical-align: baseline; width: .5em; height: .5em; margin-left: .105em; translate: 0 .06em; stroke-width: 3; }
+.menu-button { position: absolute; right: var(--r); top: var(--t); color: var(--white); }
+.fly { position: absolute; right: var(--r); bottom: var(--b); } .btn.fly { width: 2.4rem; height: .72rem; } .locked { display: flex; align-items: center; min-height: .72rem; padding: .1rem .24rem; border-radius: var(--radius); background: var(--ink); color: var(--white); font-weight: 600; text-wrap: balance; } :is([data-shape='open'], [data-shape='low']) .locked { max-width: calc(50vw - .4rem); }
+[data-shape='open'] .fly { min-height: .68rem; } [data-shape='open'] .btn.fly { width: 2rem; height: .68rem; } [data-shape='low'] .fly { min-height: .56rem; } [data-shape='low'] .btn.fly { width: 1.6rem; height: .56rem; }
+:is([data-shape='hand'], [data-shape='book']) .fly { left: var(--l); width: auto; min-height: .64rem; } :is([data-shape='hand'], [data-shape='book']) .btn.fly { height: .64rem; width: auto; }
+
+/* The mark is .16 square with its centre at left, top. Its plate stands on it, flush with one side, or beside it with the upper edges in one line; that corner has no rounding. */
+.start { position: absolute; display: flex; line-height: 1.1; color: var(--white); --m: .08rem; } .menu .start { pointer-events: none; & > * { pointer-events: auto; } }      /* the empty corner between mark and plate belongs to the map */
+.start .mark { flex: none; width: .16rem; height: .16rem; background: var(--white); }
+.plate { display: flex; flex-direction: column; justify-content: center; gap: .02rem; width: var(--plate); height: .48rem; padding: .02rem .12rem 0; border-radius: var(--radius); background: var(--ink); text-align: left; white-space: nowrap; } .small .plate { font-size: .15rem; } .plate b { font-weight: 600; } .what { display: flex; gap: .1rem; }
+.start[aria-pressed='true'], .start.bare { color: var(--ink); z-index: 1; } .start[aria-pressed='true'] .mark, .start.bare .mark { background: var(--orange); } .start[aria-pressed='true'] .plate { background: var(--paper); }
+.start[data-side='above-right'] { flex-direction: column-reverse; align-items: flex-start; translate: calc(var(--m) * -1) calc(-100% + var(--m)); } .start[data-side='above-right'] .plate { border-bottom-left-radius: 0; }
+.start[data-side='above-left'] { flex-direction: column-reverse; align-items: flex-end; translate: calc(-100% + var(--m)) calc(-100% + var(--m)); } .start[data-side='above-left'] .plate { border-bottom-right-radius: 0; }
+.start[data-side='beside-right'] { translate: calc(var(--m) * -1) calc(var(--m) * -1); } .start[data-side='beside-right'] .plate { border-top-left-radius: 0; }
+.start[data-side='beside-left'] { flex-direction: row-reverse; translate: calc(-100% + var(--m)) calc(var(--m) * -1); } .start[data-side='beside-left'] .plate { border-top-right-radius: 0; }
+
+/* What a panel leaves of the map. Hidden, and not taken away: the picture is composed around the places of these things, and stays as it is. */
+.ui[data-panel]:not([data-panel='more'], [data-panel='missions'], [data-panel='free']) .menu > :not(.cover), .ui:is([data-shape='open'], [data-shape='low'])[data-panel='more'] .menu > :not(.cover) { visibility: hidden; }
+.ui:is([data-panel='missions'], [data-panel='free']) .menu :is(.name, .menu-button) { visibility: hidden; }
+.ui[data-panel='missions'] :is(.start[aria-pressed='false'], .before), .ui.narrow[data-panel='more'] .start { visibility: hidden; }
+.ui[data-panel='missions']:not(:has(.missions [aria-current='true'])) .fly { visibility: hidden; }      /* the list shows another place: Fly belongs to a mission that can be seen */
+[data-panel='free'][data-shape='desk'] .menu .fly { right: calc(5.2rem + var(--edge-x)); } [data-panel='free'][data-shape='open'] .menu .fly { right: calc(50vw + var(--edge-x)); }
+/* The four pages behind the menu button. The button to close stands where the menu button was */
+.more h2 { display: none; } .more .panel-head { justify-content: flex-end; }
+[data-shape='desk'] .more { top: var(--t); right: var(--r); bottom: auto; width: auto; background: none; & .panel-head { padding: 0; min-height: 0; } & .panel-body { margin: .08rem 0 0; padding: .08rem; border-radius: var(--radius); background: var(--ink); } & .panel-body > * { width: 1.68rem; } & .row { min-height: .48rem; } }
+[data-shape='low'] .more { --w: 50vw; --pl: var(--edge-x); } [data-shape='low'] .more .row { min-height: .48rem; }
+:is([data-shape='hand'], [data-shape='book']) .more { top: auto; & .panel-head { position: fixed; top: var(--t); right: var(--r); padding: 0; min-height: 0; } & .panel-body { margin: 0; padding-top: .16rem; } & .row { min-height: .48rem; } }
+
+/* ---------------------------------------------------------------- pause: the picture stays in sight where the shape of the window lets it */
+.pause .why { margin-bottom: .16rem; }
+:is([data-shape='hand'], [data-shape='book']) .pause { top: auto; max-height: calc(100% - var(--sat, 0px)); } :is([data-shape='hand'], [data-shape='book']) .pause .panel-head { min-height: .64rem; padding-top: .16rem; }
+:is([data-shape='hand'], [data-shape='low']) .pause .row { min-height: .48rem; } [data-shape='low'] .pause { --w: 5rem; --pl: var(--edge-x); & .rows { display: grid; grid-template-columns: 1fr 1fr; } & .row:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* ---------------------------------------------------------------- after the flight: words and buttons straight on the picture, below the shuttle. Which color the words have, and which fill the buttons, hangs on the picture (game/portrait.js) */
+.unseen { visibility: hidden; }      /* a page that is only measured */
+.after {
+  --digits: 2.4rem; --four: 1.6rem; --act: .71rem; --go: .9rem; --half: 4.32rem;
+  .ui:is(.narrow, [data-shape='open']) & { --digits: min(1.86rem, (50vw - 1.5rem - var(--l)) / 1.72); --four: calc(var(--digits) * .667); --act: .55rem; --go: .68rem; --half: calc(50vw - .24rem - var(--r)); }      /* score, stars and Points end before the fold, the buttons begin behind it, whatever the camera takes at either side */
+  [data-shape='low'] & { --digits: .92rem; --four: .62rem; --act: .48rem; --go: .56rem; --half: calc(50% - .16rem); }
+  :is([data-shape='hand'], [data-shape='book']) & { --digits: 1.68rem; --four: 1.26rem; --act: .52rem; --go: .65rem; }
+  & .score.long { --digits: var(--four); }      /* 1,000 has the room of 930 */
+}
+.after[data-tone='light'] :is(.score, .advice, .name) { color: var(--ink); } .after[data-fill='track'] .btn.ink { background: var(--track); @media (hover: hover) { &:hover { background: var(--row); } } }
+.after .all { position: absolute; left: var(--l); top: var(--t); }
+.result { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); display: grid; grid-template: '. . . advice' auto 'score points . acts' auto / auto auto minmax(0, 1fr) var(--half); }
+.advice { grid-area: advice; padding-bottom: .2rem; font-size: var(--big); font-weight: 600; line-height: 1.15; text-wrap: balance; } .advice:empty { visibility: hidden; padding: 0; } [data-shape='low'] .after { & .result { grid-template: 'advice advice advice acts' minmax(0, 1fr) 'score points . acts' auto / auto auto minmax(0, 1fr) var(--half); } & .advice { width: 0; min-width: 100%; padding: 0 .16rem .12rem 0; font-size: inherit; } }      /* beside the buttons and not above them: she has more room */
+.acts { grid-area: acts; align-self: end; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .08rem; } .acts .btn { height: var(--act); padding: 0 .08rem; } .acts .primary { grid-column: 1 / -1; height: var(--go); } .acts .ink:first-child:nth-last-child(2) { grid-column: 1 / -1; }
+.score { grid-area: score; align-self: end; display: flex; gap: calc(var(--digits) * .092); height: calc(var(--digits) * .703); } .digits { margin: .0175em 0 0 calc(var(--lead) * -1em); font-size: var(--digits); font-weight: 700; font-stretch: 80%; line-height: .703; letter-spacing: -.01em; }
+.won { display: flex; flex-direction: column; justify-content: space-between; } .won .icon { width: calc(var(--digits) * .2); height: calc(var(--digits) * .2); stroke: currentColor; stroke-width: 2; stroke-linejoin: round; } .won .missing { opacity: .3; }
+.points { grid-area: points; align-self: end; margin-left: calc(var(--digits) * .1); padding-right: .12rem; } .points .icon { width: .2rem; height: .2rem; }
+.crash .name { grid-area: 2 / 1 / 3 / 4; align-self: end; margin: 0 .48rem -.1em -.04em; text-wrap: balance; } [data-shape='low'] .crash { & .name { grid-area: 1 / 1 / 2 / 4; align-self: end; margin: 0 .2rem .06rem -.04em; } & .advice { grid-area: 2 / 1 / 3 / 4; align-self: end; padding: 0; margin-right: .2rem; } }
+:is([data-shape='hand'], [data-shape='book']) .after { & .result { grid-template: 'score score' auto 'advice points' minmax(.48rem, auto) 'acts acts' auto / 1fr auto; row-gap: .12rem; } & .advice { align-self: center; padding: 0; line-height: 1.1; [data-shape='hand'] & { font-size: .2rem; } } & .points { align-self: center; margin: 0 0 0 .16rem; } &.crash .name { grid-area: score; margin: 0 0 -.02em -.04em; } &.crash .advice { grid-column: 1 / -1; } }
+/* `low` between the camera and the bar at its foot, or in a small window: Points moves under Watch replay, beside Fly again, and the title of a crash has the whole width */
+[data-shape='low'] .after { container: after / inline-size; }
+@container after (width < 500px) {
+  [data-shape='low'] .landing .result { grid-template: 'advice acts' minmax(0, 1fr) 'score acts' auto / auto minmax(0, 1fr); column-gap: .16rem; & .points { grid-area: acts; justify-self: start; width: 1.02rem; margin: 0; } & .primary { margin-left: 1.1rem; } & .advice { padding-right: 0; } }
+  [data-shape='low'] .crash { & .result { grid-template: 'name name' auto 'advice acts' auto / minmax(0, 1fr) 2.5rem; gap: .14rem .16rem; } & .name { grid-area: name; margin: 0 0 0 -.04em; } & .advice { grid-area: advice; align-self: start; margin: 0; } }
+}
+.ui[data-panel='points'] .after > * { visibility: hidden; }      /* the panel lies on half of it, says the total itself, and leads back */
+.sums { border-collapse: collapse; line-height: 1.2; } .sums :is(th, td) { height: .46rem; padding: .04rem 0; text-align: right; font-weight: 400; white-space: nowrap; }
+.sums th { width: 100%; padding-right: .12rem; text-align: left; white-space: normal; } .sums td + td { padding-left: .32rem; font-feature-settings: 'tnum'; } [data-shape='hand'] .sums td + td { padding-left: .2rem; } .sums tfoot :is(th, td) { padding: .12rem 0 var(--b); font-size: var(--big); font-weight: 700; }
+.sums tfoot { position: sticky; bottom: 0; background: var(--ink); } .points-panel .panel-body { padding-bottom: 0; } [data-shape='low'] .sums tbody :is(th, td) { height: .32rem; padding-block: 0; }      /* the total is always there, however long the list */
+
+/* ---------------------------------------------------------------- the replay */
+.strip { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); display: flex; align-items: center; gap: .04rem; padding: .08rem; border-radius: var(--radius); background: var(--ink); pointer-events: auto; }
+.tape { position: relative; flex: 1; height: .48rem; margin: 0 .12rem; cursor: pointer; touch-action: none; } .tape .line { position: absolute; left: 0; right: 0; top: .22rem; height: .04rem; background: var(--track); } .tape .now, .tape-marks i { position: absolute; left: calc(var(--at) * 100%); translate: -50%; } .tape-marks i { top: .18rem; width: .12rem; height: .12rem; background: var(--white); } .tape .now { top: .08rem; width: .04rem; height: .32rem; background: var(--white); }
+.strip-end { display: flex; gap: .04rem; } .strip .btn { background: var(--row); } .strip .icon-only { background: none; } .strip-end .btn { width: 1.6rem; padding: 0; }
+:is([data-shape='hand'], [data-shape='low']) { & .strip { flex-wrap: wrap; } & .strip-end { order: 1; flex: 1 0 100%; } & .strip-end .btn { flex: 1 1 0; } } [data-shape='low'][data-screen='replay'] .flight .caption { bottom: calc(var(--b) + 1.28rem); }
+
+/* ---------------------------------------------------------------- in flight: one plate at a time in each place */
+.flight { position: absolute; inset: 0; } .flight.hidden { display: none; }
+.hint, .light, .caption, .prompt, .skip, .chip, .toast { border-radius: var(--radius); background: var(--ink); color: var(--white); line-height: 1.25; }
+.hint, .caption, .prompt, .stick, .chip, .skip { visibility: hidden; } .on:is(.hint, .caption, .stick, .chip, .skip) { visibility: visible; }
+.lane { position: absolute; left: 50%; top: var(--t); translate: -50%; width: min(6.4rem, 100% - 4rem); display: flex; flex-direction: column; align-items: center; gap: .08rem; }
+.hint, .toast { --pad: .16rem; padding: .09rem var(--pad) .1rem; font-weight: 600; text-align: center; text-wrap: balance; } .hint { display: none; width: max-content; max-width: 100%; } .hint.on { display: block; }
+.light { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .1rem; max-width: 100%; padding: .09rem .16rem .1rem; text-align: center; } .light b { font-weight: 700; }
+.caption { position: absolute; left: 50%; bottom: var(--b); translate: -50%; display: flex; gap: .1rem; width: max-content; max-width: min(7.2rem, 100% - 5rem); padding: .09rem .16rem .1rem; } .caption b { flex: none; font-weight: 700; } .caption b:empty { display: none; }
+.prompts { position: absolute; left: var(--l); bottom: calc(var(--b) + .8rem); display: flex; flex-direction: column-reverse; gap: .08rem; align-items: flex-start; } .prompt { display: none; align-items: center; gap: .06rem; padding: .09rem .16rem .1rem .1rem; font-weight: 600; } .prompt.on { display: flex; visibility: visible; }
+.stick { position: absolute; left: var(--l); bottom: var(--b); width: .72rem; height: .72rem; border-radius: var(--radius); background: var(--ink); } .stick i { position: absolute; inset: 50% 0 0 50%; width: 50%; height: 50%; } .stick i::before { content: ''; position: absolute; left: -.06rem; top: -.06rem; width: .12rem; height: .12rem; background: var(--orange); }
+.skip { position: absolute; right: var(--r); top: 34%; display: flex; align-items: center; gap: .1rem; padding: .09rem .1rem .1rem .16rem; } .skip b { font-weight: 700; font-feature-settings: 'tnum'; } .skip kbd { margin-right: 0; }
+.chip { position: absolute; right: var(--r); top: var(--t); padding: .06rem .12rem; white-space: pre; font-feature-settings: 'tnum'; }
+.toasts { position: absolute; z-index: 6; left: 50%; top: var(--t); translate: -50%; width: max-content; max-width: min(6.4rem, 100% - var(--l) - var(--r)); }
+.ui:not(.carded) .toasts { top: calc(var(--t) + var(--lane, 0px)); }
+/* On the map ui.js finds a free place, place(). Where there is none, and on a panel that covers the window: above the button at the foot, and there it is ink on ink. */
+[data-screen='menu'] .toasts, .hands:not([data-shape='open'])[data-panel] .toasts { top: auto; bottom: calc(var(--b) + .8rem); } .hands:not([data-shape='open'])[data-panel] .toast { background: var(--row); }
+:is([data-screen='landing'], [data-screen='crash']) .toasts { left: var(--l); top: calc(var(--t) + .56rem); translate: none; }      /* below "All missions", on the same edge */
+.ui.hands[data-shape='hand']:is([data-screen='landing'], [data-screen='crash']) .toast { font-size: .17rem; }      /* the advice has a size of its own there, and four are enough */
+
+/* ---------------------------------------------------------------- waiting, and what the game has to say about itself */
+.loading, .notice { position: absolute; inset: 0; background: var(--ink); pointer-events: auto; } .loading { z-index: 8; } .notice { z-index: 9; }
+.loading .name { position: absolute; left: var(--l); right: var(--r); top: var(--t); }
+.loading .bar { position: absolute; left: var(--l); right: var(--r); bottom: var(--b); height: .04rem; } .bar i { display: block; height: 100%; background: var(--white); transform: scaleX(0); transform-origin: 0 0; }
+.notice { display: flex; flex-direction: column; align-items: flex-start; gap: .12rem; padding: var(--t) var(--r) var(--b) var(--l); } .notice h2 { font-size: var(--name); font-weight: 700; font-stretch: 80%; line-height: .96; letter-spacing: -.01em; margin: -.105em 0 .1em -.04em; text-wrap: balance; }
+.detail { overflow-wrap: anywhere; pointer-events: auto; user-select: text; -webkit-user-select: text; } .notice > .btn { flex: none; margin-top: auto; align-self: flex-end; min-width: 2.4rem; height: .72rem; } .hands .notice > .btn { min-width: 2rem; height: .64rem; } :is([data-shape='hand'], [data-shape='book']) .notice > .btn { align-self: stretch; }
+.picture img { flex: 1; min-height: 0; align-self: center; max-width: 100%; object-fit: contain; pointer-events: auto; user-select: auto; -webkit-user-select: auto; } .under { display: flex; align-items: center; justify-content: space-between; gap: .16rem; width: 100%; } .under .btn { background: var(--row); }
+/* no word lies across the fold of the open phone */
+.ui[data-shape='open'] { &.carded .toasts { max-width: calc(50vw - .68rem - var(--r)); } &:is([data-screen='menu'], [data-screen='pause']) .toasts { left: 25%; } & .notice > :is(h2, p) { max-width: calc(50vw - var(--l) - .2rem); } }

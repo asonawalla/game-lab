@@ -1,0 +1,102 @@
+<!doctype html><meta charset="utf-8"><title>orbiter lab</title>
+<style>html,body{margin:0;background:#8a8f94;color:#111;font:13px/1.35 system-ui,sans-serif;overflow:hidden}canvas{display:block}
+#p{position:fixed;right:8px;top:8px;width:190px;background:#f4f2ecee;padding:8px 10px;border-radius:3px;max-height:96vh;overflow:auto}#p label{display:block;margin:2px 0}#p input[type=range]{width:100%;margin:0}#p button{margin:2px 2px 0 0}#i{white-space:pre;margin-top:6px}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="v"></canvas><div id="p" hidden></div>
+<script type="module">
+// Orbiter lab. By hand: drag to orbit, wheel to zoom, sliders on the right (press P to toggle them).
+// Scripted:  lab.shot({ view:'side'|{pos:[x,y,z],at:[x,y,z],fov}, scene:'noon', state:{gearPos:1,...}, name:'Discovery', lod:0, ortho:true, w, h })
+import * as THREE from 'three';
+import { computeEnv } from '/src/world/env.js';
+import { applyAtmosphere, setAtmosphere } from '/src/world/atmosphere.js';
+import { SITES } from '/src/world/sites.js';
+import { setShade } from '/src/world/shade.js';
+import { createState, CHUTE } from '/src/shared/state.js';
+import { createOrbiter } from '/src/render/orbiter.js';
+
+const q = new URLSearchParams(location.search), canvas = document.getElementById('v');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setPixelRatio(1);
+const scene = new THREE.Scene(), persp = new THREE.PerspectiveCamera(40, 1.6, 2, 200000), orth = new THREE.OrthographicCamera(-20, 20, 12, -12, 1, 400);
+const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(sun, hemi);
+const SCENES = {
+  noon: { site: 'ksc', rwy: '15', t: 12, day: 120, vis: 35000 }, morning: { site: 'ksc', rwy: '33', t: 8.6, day: 70, vis: 26000 }, mojave: { site: 'edw', rwy: '22', t: 14.5, day: 104, vis: 90000 },
+  gypsum: { site: 'wsh', rwy: '17', t: 8, day: 89, vis: 30000 }, dusk: { site: 'ksc', rwy: '33', t: 17.75, day: 80, vis: 28000 }, night: { site: 'ksc', rwy: '15', t: 1.5, day: 60, vis: 28000 },
+  back: { site: 'edw', rwy: '22', t: 9.0, day: 104, vis: 90000 },
+};
+let skyMod = null, sky = null; try { skyMod = await import('/src/world/sky.js'); } catch { /* not there yet */ }
+const cv = document.createElement('canvas'); cv.width = cv.height = 256; { const g = cv.getContext('2d'); g.fillStyle = '#b9b6ae'; g.fillRect(0, 0, 256, 256); let s = 5; const r = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 9000; i++) { const v = 150 + r() * 70 | 0; g.fillStyle = `rgba(${v},${v},${v - 6},.35)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); } g.fillStyle = 'rgba(60,60,60,.35)'; g.fillRect(0, 0, 256, 1); g.fillRect(0, 0, 1, 256); }
+const gt = new THREE.CanvasTexture(cv); gt.wrapS = gt.wrapT = THREE.RepeatWrapping; gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 8; gt.repeat.set(12, 760);
+const land = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000, 24, 24).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0x77836a }))); land.position.y = -0.4; scene.add(land);
+const rw = new THREE.Mesh(new THREE.PlaneGeometry(91, 6000, 2, 40).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ map: gt }))); rw.position.z = -1500; scene.add(rw);
+const line = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 6000, 1, 40).rotateX(-Math.PI / 2), applyAtmosphere(new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }))); line.position.set(0, 0.01, -1500); line.renderOrder = 2; scene.add(line);
+
+let env = null, orb = null, orbKey = ''; const st = createState(); let T = 0;
+function setScene(n) {
+  const s = SCENES[n], site = SITES[s.site], rwy = site.runways[s.rwy] || Object.values(site.runways)[0];
+  env = computeEnv({ id: 'lab', timeOfDay: s.t, dayOfYear: s.day, visibilityM: s.vis, clouds: { cover: 0 } }, site, rwy); setAtmosphere(env); setShade(env, env.night > 0.35 ? env.lights : 0);
+  sun.position.copy(env.lightDir); sun.color.copy(env.lightColor); hemi.color.copy(env.ambientSky); hemi.groundColor.copy(env.ambientGround); renderer.toneMappingExposure = env.exposure;
+  land.material.color.set({ ksc: 0x66745a, edw: 0xbfa27c, wsh: 0xece6d8 }[s.site]);
+  try { if (skyMod) { if (sky) sky.setEnv(env); else { sky = skyMod.createSky({ env, renderer }); scene.add(sky.group); } } } catch (e) { console.warn('sky', e); sky = null; }
+}
+const VIEWS = { // camera around the reference point; the body is about z -24 (nose) .. +14 (tail)
+  front: [[0, 5.5, -90], [0, 6.5, 0], 14], side: [[-105, 6, -5.2], [-0, 6.6, -5.2], 21], starboard: [[105, 6, -5.2], [0, 6.6, -5.2], 21], top: [[0.01, 112, -5.2], [0, 0, -5.2], 21], below: [[0.01, -100, -5.2], [0, 6, -5.2], 21], rear: [[0, 6, 95], [0, 7.5, 0], 16],
+  front34: [[-24, 6.5, -44], [1, 5.6, -5], 34], frontR: [[21, 9, -45], [-1, 5.6, -6], 34], rear34: [[-27, 9, 33], [0, 6.5, -1], 40], rearR: [[25, 13, 36], [0, 6, -1], 38], nose: [[-9, 6.6, -31], [-0.6, 5.2, -20.5], 34], cabin: [[-9.5, 9.5, -25], [-0.8, 6.8, -17.5], 34], gear: [[-10, 1.7, -8.5], [-3.2, 1.6, 0], 36], nosegear: [[-6, 1.5, -26], [0, 2.4, -20.5], 40], tail: [[-17, 14, 26], [0, 10.5, 9], 36], pods: [[-12, 9, 21], [-1, 7.5, 8.5], 40], wing: [[-26, 14, 14], [-4, 4, 1], 40], belly: [[-14, 1.2, -30], [0, 3.5, -6], 45], chase: [[0, 14, 62], [0, 6, -10], 38], flare: [[-70, -22, -190], [0, 7, 0], 9], chute: [[-38, 7, 24], [0, 6, 16], 52],
+};
+const DEG = Math.PI / 180, _q = new THREE.Quaternion();
+function setState(o = {}) {
+  const d = createState(); for (const k in d) if (typeof d[k] !== 'object') st[k] = d[k]; st.vel.x = 0; st.vel.y = 0; st.vel.z = 0; st.pos.x = 0; st.pos.y = 0; st.pos.z = 0;
+  Object.assign(st, { gearPos: 1, gear: 2, phase: 'ROLLOUT' }); const { x = 0, y, z = 0, pitchDeg = -3.5, rollDeg = 0, hdgDeg = 0, v = 90, ...rest } = o; Object.assign(st, rest);
+  st.pos.x = x; st.pos.y = y ?? 0; st.pos.z = z; if (y === undefined && st.gearPos === 1 && o.strutL === undefined) { st.strutL = st.strutR = 0.52; st.strutN = 0.3; st.pos.y = -0.22; st.wowMain = st.wowNose = true; }
+  _q.setFromEuler(new THREE.Euler(pitchDeg * DEG, -hdgDeg * DEG, -rollDeg * DEG, 'YXZ')); st.quat.x = _q.x; st.quat.y = _q.y; st.quat.z = _q.z; st.quat.w = _q.w; st.vel.z = -v; st.gs = st.tas = st.eas = v; st.radAlt = Math.max(0, st.pos.y);
+}
+function camera(v, w, h, ortho) {
+  let [p, a, fov] = Array.isArray(v) ? v : typeof v === 'string' ? VIEWS[v] : [v.pos, v.at, v.fov ?? 40];
+  const cam = ortho ? orth : persp; const base = new THREE.Vector3(st.pos.x, Math.max(0, st.pos.y), st.pos.z);
+  cam.up.set(0, 1, 0); if (v === 'top' || v === 'below') cam.up.set(0, 0, -1);
+  if (v && v.up) cam.up.set(...v.up); cam.position.set(...p).add(base); cam.lookAt(new THREE.Vector3(...a).add(base));
+  if (ortho) { const m = ortho === true ? 65.6 * 0.4 : ortho; cam.left = -w / 2 / m; cam.right = w / 2 / m; cam.top = h / 2 / m; cam.bottom = -h / 2 / m; } else { cam.fov = fov; cam.aspect = w / h; }
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); return cam;
+}
+let lastShot = null;
+function shot(o = {}) {
+  const w = o.w ?? innerWidth, h = o.h ?? innerHeight, t0 = performance.now(); lastShot = o;
+  if (!env || (o.scene && o.scene !== shot.scene)) { shot.scene = o.scene || 'noon'; setScene(shot.scene); }
+  const key = (o.name || 'Discovery') + (o.ghost ? 'g' : ''); if (key !== orbKey) { orb?.dispose(); orb = createOrbiter({ name: o.name || 'Discovery', chute: true, ghost: !!o.ghost }); scene.add(orb.group); orbKey = key; }
+  if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, true);
+  setState(o.state); orb.reset(); orb.setLod(o.lod ?? 0); orb.setBodyVisible(o.body !== false);
+  const ticks = o.warm ?? 1; for (let i = 0; i < ticks; i++) { T += 1 / 60; if (o.each) o.each(st, i); orb.update(st, 1 / 60, T, env); } orb.update(st, 0, T, env);
+  const cam = camera(o.view ?? 'front34', w, h, o.ortho); land.visible = rw.visible = line.visible = !(o.ground === false || o.view === 'below');
+  if (window.lab?.w) { cam.updateMatrixWorld(); lab.w.update(cam, st, 0.016, T); } else if (sky) { sky.group.visible = o.sky !== false; sky.update?.(cam, 0.016, T); } scene.background = o.sky === false ? new THREE.Color(o.bg ?? 0x9fb4c8) : null;
+  renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, cam);
+  return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, lod: orb.lod, ms: Math.round(performance.now() - t0) };
+}
+/** The real landing site instead of the flat stand-in: await lab.world('ksc', '15', 'noon'); then lab.shot({ keep:true, ... }) */
+async function world(siteId, runwayId, sc = 'noon', quality = 'medium') {
+  const { createWorld } = await import('/src/world/world.js'); setScene(sc); shot.scene = sc; lab.w?.dispose(); renderer.setSize(1280, 720);
+  const w = createWorld({ siteId, runwayId, env, quality, renderer }); scene.add(w.group); sun.visible = hemi.visible = false; land.removeFromParent(); rw.removeFromParent(); line.removeFromParent(); if (sky) { sky.group.removeFromParent(); sky = w.sky; } lab.w = w; return Object.fromEntries(w.timing);
+}
+/** Several views in one image. */
+function sheet(list, cols = 3, w = 640, h = 400) {
+  const c = document.createElement('canvas'); c.width = cols * w; c.height = Math.ceil(list.length / cols) * h; const g = c.getContext('2d');
+  const r = list.map((o, i) => { const s = shot({ w, h, ...o }); g.drawImage(canvas, (i % cols) * w, Math.floor(i / cols) * h, w - 2, h - 2); return s; });
+  renderer.setSize(c.width, c.height, true); document.body.style.background = `url(${c.toDataURL('image/jpeg', 0.95)}) 0 0/${c.width}px no-repeat`; canvas.style.visibility = 'hidden'; return r;
+}
+const show = (o) => { canvas.style.visibility = ''; document.body.style.background = ''; return shot(o); };
+window.lab = { THREE, renderer, scene, shot: show, sheet, st, VIEWS, SCENES, CHUTE, get env() { return env; }, get orb() { return orb; }, setScene, world, createOrbiter, setState };
+
+// --- hands-on
+const P = document.getElementById('p'), opt = { scene: 'noon', view: 'front34', name: 'Discovery', state: {} }, ui = { yaw: -0.45, pitch: 0.12, dist: 58 };
+const num = { speedbrake: [0, 1], elevon: [-1, 1], aileron: [-1, 1], rudder: [-1, 1], bodyFlap: [-1, 1], gearPos: [0, 1], pitchDeg: [-4, 20], rollDeg: [-40, 40], y: [0, 300], chutePos: [0, 1] };
+const redraw = () => { const s = { ...opt.state }; if (s.chutePos > 0) s.chute = s.chutePos > 0.5 ? CHUTE.FULL : CHUTE.REEFED; if (!s.y) delete s.y; if (s.gearPos === undefined) s.gearPos = 1;
+  const c = Math.cos(ui.pitch), view = { pos: [Math.sin(ui.yaw) * c * ui.dist, 5 + Math.sin(ui.pitch) * ui.dist, -4 - Math.cos(ui.yaw) * c * ui.dist], at: [0, 5, -4], fov: 36 };
+  const r = show({ ...opt, view, state: s, warm: s.chute ? 90 : 2, lod: opt.lod }); document.getElementById('i').textContent = `${r.calls} calls, ${r.tris} triangles\nlod ${r.lod}`; };
+P.innerHTML = `<label>Light <select data-k=scene>${Object.keys(SCENES).map((k) => `<option>${k}`).join('')}</select></label><label>Name <select data-k=name>${['Discovery', 'Atlantis', 'Endeavour', 'Columbia', 'Enterprise'].map((k) => `<option>${k}`).join('')}</select></label><label>Detail <select data-k=lod><option value=0>0<option value=1>1<option value=2>2<option value=-1>auto</select></label>` + Object.entries(num).map(([k, [a, b]]) => `<label>${k}<input type=range data-n=${k} min=${a} max=${b} step=0.01 value=${k === 'gearPos' ? 1 : 0}></label>`).join('') + '<div id=i></div>';
+P.addEventListener('input', (e) => { const d = e.target.dataset; if (d.k) opt[d.k] = d.k === 'lod' ? +e.target.value : e.target.value; if (d.n) opt.state[d.n] = +e.target.value; redraw(); });
+addEventListener('keydown', (e) => { if (e.key === 'p' || e.key === 'P') { P.hidden = !P.hidden; redraw(); } });
+let drag = false; canvas.addEventListener('pointerdown', () => (drag = true)); addEventListener('pointerup', () => (drag = false));
+addEventListener('pointermove', (e) => { if (!drag) return; ui.yaw -= e.movementX * 0.006; ui.pitch = Math.max(-1.4, Math.min(1.5, ui.pitch + e.movementY * 0.006)); redraw(); });
+canvas.addEventListener('wheel', (e) => { ui.dist = Math.max(8, Math.min(3000, ui.dist * Math.exp(e.deltaY * 0.001))); redraw(); }, { passive: true });
+if (!q.has('bare')) { P.hidden = false; redraw(); }
+window.READY = true;
+</script>

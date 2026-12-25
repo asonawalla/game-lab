@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Audio desk</title>
+<style>
+  :root { --ink:#16181b; --card:#fbfaf6; --rule:#d9d5ca; --orange:#e8590c; --blue:#2b5d8a; }
+  * { box-sizing:border-box } body { margin:0; background:#cfd3d4; color:var(--ink); font:14px/1.4 Helvetica,Arial,sans-serif; padding:18px }
+  h1 { font-size:20px; margin:0 0 2px } h2 { font-size:14px; margin:0; padding:6px 10px; background:var(--ink); color:#fff } section { background:var(--card); border:1px solid #b9b7ae; margin-bottom:14px }
+  .body { padding:10px } .grid { display:grid; grid-template-columns:minmax(330px,1fr) 2fr; gap:14px; align-items:start } button { font:inherit; font-size:13px; padding:4px 9px; margin:0 4px 5px 0; background:#fff; border:1px solid #9c9a92; border-radius:3px; cursor:pointer }
+  button:hover { border-color:var(--orange) } button.on { background:var(--orange); color:#fff; border-color:var(--orange) } label { display:grid; grid-template-columns:96px 1fr 62px; align-items:center; gap:8px; margin-bottom:3px } input[type=range] { width:100%; accent-color:var(--orange) }
+  select { font:inherit } #cap { min-height:26px; font-size:17px } #cap b { color:var(--blue); margin-right:8px } canvas { width:100%; background:#0d0f12; display:block } pre { margin:0; font-size:12px; white-space:pre-wrap; max-height:260px; overflow:auto } .lines button { font-size:12px } .who { font-weight:bold; margin:8px 0 4px }
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script></head>
+<body>
+<h1>Audio desk</h1><p style="margin:0 0 12px">Every sound in the game. Press any button to unlock the speakers. The renderer below runs a real flight through an offline context and draws what came out.</p>
+<div class="grid"><div>
+  <section><h2>Vehicle</h2><div class="body" id="sliders"></div></section>
+  <section><h2>Now</h2><div class="body"><div id="cap"></div><pre id="stats"></pre></div></section>
+</div><div>
+  <section><h2>Fly it (autopilot)</h2><div class="body"><select id="mission"></select> <select id="cam"><option>cockpit<option>chase<option>tower<option>flyby</select> <button id="fly">Fly, live</button><button id="render">Render offline</button><button id="stop">Stop</button><button id="small">Phone mix</button> <span id="note"></span><canvas id="wave" width="1100" height="300"></canvas><pre id="report"></pre></div></section>
+  <section><h2>One-off sounds</h2><div class="body" id="events"></div></section>
+  <section><h2>Buttons</h2><div class="body" id="buttons"></div></section>
+  <section><h2>Lines</h2><div class="body lines" id="lines"></div></section>
+</div></div>
+<script type="module">
+import { createAudio } from '/src/audio/audio.js';
+import { LINES } from '/src/audio/lines.js';
+import { VOICE } from '/src/audio/voicebank.js';
+import { createState, createControls, PHASE } from '/src/shared/state.js';
+const $ = (id) => document.getElementById(id), make = (tag, props, parent) => { const n = Object.assign(document.createElement(tag), props); parent.append(n); return n; };
+
+const audio = createAudio(), s = createState(); window.audio = audio; window.LINES = LINES; window.VOICE = VOICE;
+let caps = []; audio.onCaption((t, who, o) => { $('cap').innerHTML = t ? `<b>${who}</b>${t}` : ''; if (t) caps.push(t); });
+addEventListener('pointerdown', () => audio.unlock());
+
+// --- live desk
+const KT = 0.514444, knobs = { eas: [0, 340, 0, 'kt', (v) => { s.eas = v * KT; s.qbar = 0.5 * 1.225 * s.eas ** 2; }], mach: [0, 2.5, 0.5, 'M', (v) => { s.mach = v; }], speedbrake: [0, 1, 0, '', (v) => { s.speedbrake = v; }], gear: [0, 1, 0, '', (v) => { s.gearPos = v; }],
+  buffet: [0, 1, 0, '', (v) => { s.buffet = v; }], alpha: [0, 18, 5, 'deg', (v) => { s.alpha = v / 57.3; }], sideslip: [0, 10, 0, 'deg', (v) => { s.beta = v / 57.3; }], wheels: [0, 220, 0, 'kt', (v) => { s.wheelSpeed = s.gs = v * KT; s.wowMain = s.wowNose = v > 0; s.strutL = s.strutR = 0.5; }],
+  brake: [0, 1, 0, '', (v) => { s.brake = v; }], chute: [0, 1, 0, '', (v) => { s.chutePos = v; s.chute = v > 0 ? 2 : 0; }], stick: [-1, 1, 0, '', (v) => { s.elevon = v; }] };
+for (const k in knobs) { const [a, b, v, unit, set] = knobs[k], l = make('label', {}, $('sliders')); make('span', { textContent: k }, l); const i = make('input', { type: 'range', min: a, max: b, step: (b - a) / 200, value: v }, l), o = make('span', {}, l); const f = () => { set(+i.value); o.textContent = `${(+i.value).toFixed(b > 20 ? 0 : 2)} ${unit}`; }; i.oninput = f; f(); }
+const surf = make('select', { onchange: () => { s.surface = surf.value; } }, $('sliders')); for (const n of ['runway', 'lakebed', 'sand', 'grass', 'overrun']) make('option', { textContent: n }, surf);
+make('button', { textContent: 'Stopped', onclick: (e) => { s.phase = s.phase === PHASE.STOPPED ? PHASE.OGS : PHASE.STOPPED; e.target.classList.toggle('on'); } }, $('sliders'));
+let mode = 'desk', sim = null, controls = null, acc = 0, last = performance.now();
+const { MISSIONS } = await import('/src/game/missions.js').catch(() => ({ MISSIONS: [] })), simMod = await import('/src/sim/sim.js').catch((e) => { $('note').textContent = `sim not loadable: ${e.message}`; return null; });
+for (const m of MISSIONS) make('option', { value: m.id, textContent: `${m.id}  ${m.title}` }, $('mission'));
+audio.screen('menu');
+setInterval(() => {                                   // the desk runs at 30 Hz; nothing here needs a display frame
+  const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (!audio.context) return;
+  if (mode === 'fly' && sim) { acc += dt; while (acc > 1 / 120 && !sim.over) { sim.step(controls); acc -= 1 / 120; } sim.drainEvents((e) => audio.onEvent(e, sim.state)); audio.update(sim.state, $('cam').value, dt); if (sim.over && !sim.told) { sim.told = true; audio.endRun(sim.record); } $('note').textContent = `${(sim.state.alt * 3.281).toFixed(0)} ft  ${(sim.state.eas / KT).toFixed(0)} kt  ${sim.state.phase}`; }
+  else audio.update(s, $('cam').value, dt);
+  $('stats').textContent = JSON.stringify(audio.stats(), null, 1);
+}, 33);
+$('fly').onclick = () => { const m = MISSIONS.find((x) => x.id === $('mission').value); sim = new simMod.Sim(m, { seed: 7, assist: 'pilot' }); controls = createControls(); controls.autopilot = true; mode = 'fly'; audio.startRun(m); };
+$('small').onclick = (e) => audio.setSmall(e.target.classList.toggle('on'));
+$('stop').onclick = () => { mode = 'desk'; audio.screen('menu'); };
+const evs = { gearMoving: {}, gearLocked: {}, touchdown: { sink: 0.6, eas: 100 }, 'touchdown hard': { sink: 3 }, noseDown: { rate: -0.06 }, chuteDeploy: {}, chuteFull: {}, chuteJett: {}, tireBlown: {}, mach1: {}, failure: { code: 'HUD_FAIL' }, caution: { code: 'PULL UP' }, crash: { reason: 'GEAR_UP' }, wheelsStop: {} };
+for (const k in evs) make('button', { textContent: k, onclick: () => { if (audio.stats().scene === 'menu') audio.startRun({ id: 'desk', orbiter: 'Discovery', site: 'ksc', runway: '33', start: { preset: 'flare' } }); audio.onEvent({ type: k.split(' ')[0], t: 0, data: evs[k] }, s); } }, $('events'));
+for (const k of ['move', 'ok', 'back', 'toggle', 'tick', 'no', 'master', 'alert']) make('button', { textContent: k, onclick: () => audio.ui(k) }, $('buttons'));
+let who = ''; for (const id in LINES) { if (LINES[id].who !== who) { who = LINES[id].who; make('div', { className: 'who', textContent: who }, $('lines')); } make('button', { textContent: LINES[id].text, title: `${id} ${VOICE[id] ? VOICE[id][0] + ' ms' : 'NOT RECORDED'}`, onclick: () => audio.comms.say(id, true), style: VOICE[id] ? '' : 'opacity:.4' }, $('lines')); }
+
+// --- offline: fly a mission (or run a script) through an OfflineAudioContext, frame by frame, and measure the result
+const seeded = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+/** o: {mission, cam|fn(state), from, seconds, sr, hz, only:'sfx'|'voice'|null, small: the mix for a phone, script(audio, state, t, i), before(audio), pilot(sim, controls), after: s to keep running once over} */
+window.renderFlight = async (o = {}) => {
+  const sr = o.sr || 32000, hz = o.hz || 60, T = o.seconds || 60, ctx = new OfflineAudioContext(2, Math.round(sr * T), sr), a = createAudio({ context: ctx, random: seeded(o.seed || 11) }), captions = [], levels = [], evts = []; if (o.small) a.setSmall(true);
+  a.setVolumes({ master: 1, sfx: o.only === 'voice' ? 0 : 1, voice: o.only === 'sfx' ? 0 : 1, music: o.only ? 0 : 0.7, ...o.volumes });
+  let sim = null, c = null, st = createState(), told = false; const m = typeof o.mission === 'object' ? o.mission : MISSIONS.find((x) => x.id === o.mission);
+  if (m) { sim = new simMod.Sim(m, { seed: o.simSeed || 7, assist: 'pilot' }); c = createControls(); c.autopilot = !o.pilot; st = sim.state; for (let t = 0; t < (o.from || 0) - 1e-6 && !sim.over; t += 1 / 120) { o.pilot?.(sim, c); sim.step(c); } sim.drainEvents(() => {}); a.startRun(m); }
+  o.before?.(a, st); let t0 = 0; a.onCaption((t, who) => { if (t) captions.push(`${t0.toFixed(2)} ${who}: ${t}`); });
+  let cpu = 0, maxLive = 0; const n = Math.floor(T * hz);
+  const frame = async (i) => {
+    t0 = i / hz; const c0 = performance.now();
+    if (sim) { for (let k = 0; k < 120 / hz && !sim.over; k++) { o.pilot?.(sim, c); sim.step(c); } sim.drainEvents((e) => { evts.push(`${t0.toFixed(2)} ${e.type} ${e.data ? JSON.stringify(e.data) : ''}`); a.onEvent(e, st); }); if (sim.over && !told) { told = true; a.endRun(sim.record); } }
+    o.script?.(a, st, t0, i); const c1 = performance.now(); a.update(st, typeof o.cam === 'function' ? o.cam(st, t0) : o.cam || 'cockpit', 1 / hz, { camera: o.camera?.(st, t0) }); cpu += performance.now() - c1;
+    const w = a.settled(); if (w) await w; const q = a.stats(); if (q.live > maxLive) maxLive = q.live; if (o.trace && i % hz === 0) levels.push({ t: t0, alt: Math.round(st.alt * 3.281), kt: Math.round(st.eas / KT), live: q.live, ...Object.fromEntries(o.trace.map((k) => [k, +(a.levels?.[k] || 0).toFixed(3)])) });
+  };
+  await frame(0); for (let i = 1; i < n; i++) ctx.suspend(i / hz).then(async () => { await frame(i); ctx.resume(); });
+  const r0 = performance.now(), out = await ctx.startRendering(), ms = performance.now() - r0; await new Promise((r) => setTimeout(r, 60));
+  const L = out.getChannelData(0), R = out.getChannelData(1), step = Math.round(sr / 2), rows = []; let peak = 0, over = 0, jump = 0;
+  for (let i = 0; i < L.length; i++) { const p = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (p > peak) peak = p; if (p > 0.985) over++; if (i) jump = Math.max(jump, Math.abs(L[i] - L[i - 1])); }
+  for (let b = 0; b + step <= L.length; b += step) { let e = 0; for (let i = b; i < b + step; i++) e += L[i] * L[i] + R[i] * R[i]; rows.push(+(10 * Math.log10(e / step / 2 + 1e-12)).toFixed(1)); }
+  window.lastRender = { sr, L, R }; const st1 = a.stats(); a.dispose();
+  return { peak: +peak.toFixed(3), over, jump: +jump.toFixed(3), rmsHalfSecond: rows, captions, events: evts, levels, renderMs: Math.round(ms), updateUs: Math.round(cpu / n * 1000), maxLive, end: st1, outcome: sim?.record.outcome, crash: sim?.record.crash?.reason };
+};
+/** 16-bit stereo WAV of the last render, base64. */
+window.wav64 = () => { const { sr, L, R } = window.lastRender, d = new Int16Array(L.length * 2); for (let i = 0; i < L.length; i++) { d[2 * i] = Math.max(-32768, Math.min(32767, L[i] * 32767)); d[2 * i + 1] = Math.max(-32768, Math.min(32767, R[i] * 32767)); } const u = new Uint8Array(d.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return `${sr}:${btoa(s)}`; };
+function picture(rows, caps_) { const c = $('wave'), g = c.getContext('2d'); g.fillStyle = '#0d0f12'; g.fillRect(0, 0, c.width, c.height); const { L } = window.lastRender, w = c.width, per = L.length / w; g.fillStyle = '#7fb4d9'; for (let x = 0; x < w; x++) { let p = 0; for (let i = Math.floor(x * per); i < (x + 1) * per; i += 7) p = Math.max(p, Math.abs(L[i])); g.fillRect(x, 75 - p * 72, 1, p * 144); } g.strokeStyle = '#e8590c'; g.beginPath(); rows.forEach((v, i) => g.lineTo(i / rows.length * w, 160 + (-v) * 2)); g.stroke(); }
+$('render').onclick = async () => { $('note').textContent = 'rendering'; const m = MISSIONS.find((x) => x.id === $('mission').value), r = await window.renderFlight({ mission: m.id, cam: $('cam').value, from: 0, seconds: 110, small: audio.stats().small }); picture(r.rmsHalfSecond); $('report').textContent = JSON.stringify({ ...r, rmsHalfSecond: r.rmsHalfSecond.join(' ') }, null, 1); const ac = new AudioContext(), b = ac.createBuffer(2, window.lastRender.L.length, window.lastRender.sr); b.copyToChannel(window.lastRender.L, 0); b.copyToChannel(window.lastRender.R, 1); const n = ac.createBufferSource(); n.buffer = b; n.connect(ac.destination); n.start(); $('note').textContent = 'playing the render'; };
+window.MISSIONS = MISSIONS; window.S0 = s; window.ready = true;
+</script></body></html>

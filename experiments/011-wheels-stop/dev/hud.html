@@ -1,0 +1,234 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD bench</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 14px/1.4 system-ui, sans-serif; }
+  canvas { display: block; }
+  nav { position: fixed; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 420px; opacity: .85; }
+  nav button, nav select { font: 13px system-ui; padding: 3px 7px; }
+  body.bare nav { display: none; }
+</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<nav id="nav"></nav>
+<script type="module">
+// Bench for the HUD: fixed scenes with hand-made flight states over a plain stand-in world, plus (when src/sim is there)
+// a live run flown by the autopilot. Query: ?scene=ogs&bg=sand&lvl=0&bare=1&fov=50. Console: hudDev.show('flare30','night')
+// ?hand=1: a phone with thumbs on it (the grey shapes stand for the controls), ?hand=0: a phone in a replay, the whole window. Without it: a desk.
+import * as THREE from 'three';
+import { createHud } from '/src/hud/hud.js';
+import { computeLayout, creaseOf } from '/src/shared/layout.js';
+import { frame } from '/src/render/cockpit-layout.js';
+import { createState, PHASE, GEAR, CHUTE } from '/src/shared/state.js';
+import { FT2M, KT2MS, RAD } from '/src/shared/units.js';
+
+const qs = new URLSearchParams(location.search);
+if (qs.has('bare')) document.body.classList.add('bare');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+document.body.append(renderer.domElement);
+renderer.autoClear = false;
+const runway = { length: 4572, width: 91.4 };
+
+// ---------------------------------------------------------------- stand-in world
+const BG = {
+  sand: { top: 0x3f74b8, hor: 0xf4f1e6, sun: 0xffffff, ground: 0xf3efe4, ground2: 0xe6dfcd, rwy: 0xd8cfb8, fog: 0xf4f1e6, night: 0 },
+  haze: { top: 0x7fa9d6, hor: 0xffeec9, sun: 0xfff6dd, ground: 0x7d9a5c, ground2: 0x5f7f49, rwy: 0xb9b5aa, fog: 0xfbe9c6, night: 0 },
+  day: { top: 0x2c62ad, hor: 0xb9d3ea, sun: 0xffffff, ground: 0x54743f, ground2: 0x3d5a35, rwy: 0x9c9a94, fog: 0xb9d3ea, night: 0 },
+  night: { top: 0x04060d, hor: 0x141a2b, sun: 0x223, ground: 0x07090c, ground2: 0x0a0d10, rwy: 0x3a3d40, fog: 0x0d1220, night: 1 },
+};
+const world = new THREE.Scene();
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, depthTest: false,
+  uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, s: { value: new THREE.Color() }, d: { value: new THREE.Vector3(0.25, 0.22, -1).normalize() } },
+  vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position * 100.0, 1.0); }',
+  fragmentShader: 'varying vec3 v; uniform vec3 a,b,s,d; void main(){ vec3 n = normalize(v); float h = clamp(n.y*2.2,0.,1.); vec3 c = mix(b,a,pow(h,.55)); float k = max(dot(n,d),0.); c += s*(pow(k,900.)*3. + pow(k,14.)*.25); gl_FragColor = linearToOutputTexel(vec4(c,1.)); }',
+}));
+sky.frustumCulled = false; sky.renderOrder = -10; world.add(sky);
+const groundMat = new THREE.ShaderMaterial({
+  uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, r: { value: new THREE.Color() }, f: { value: new THREE.Color() } },
+  vertexShader: 'varying vec3 w; void main(){ vec4 q = modelMatrix*vec4(position,1.); w = q.xyz; gl_Position = projectionMatrix*viewMatrix*q; }',
+  fragmentShader: `varying vec3 w; uniform vec3 a,b,r,f;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(12.9,78.2)))*43758.5); }
+    void main(){ vec2 c = floor(w.xz/900.); vec3 col = mix(a,b,h(c)); vec2 g = abs(fract(w.xz/900.)-.5); col = mix(col, b*.8, smoothstep(.49,.495,max(g.x,g.y)));
+      vec2 c2 = floor(w.xz/60.); col *= .94 + .12*h(c2+3.);
+      float d = -w.z; if (abs(w.x) < 45.7 && d > 0. && d < 4572.) { col = r * (.95+.1*h(floor(w.xz/vec2(9.,40.))));
+        if (abs(w.x) < .5 && fract(d/60.) < .6) col = vec3(.95); if (abs(w.x) > 44.) col = vec3(.95);
+        if (d > 10. && d < 55. && fract(w.x/7.6) < .5) col = vec3(.95);
+        if (d > 760. && d < 820. && abs(abs(w.x)-22.) < 6.) col = vec3(.95); }
+      if (abs(w.x) < 15. && abs(w.z-2286.) < 30.) col = vec3(.1);
+      float dist = distance(w, cameraPosition); col = mix(col, f, 1.-exp(-dist/26000.));
+      gl_FragColor = linearToOutputTexel(vec4(col,1.)); }`,
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400000, 400000, 80, 80).rotateX(-Math.PI / 2), groundMat);
+world.add(ground);
+const ship = new THREE.Group(); // stand-in orbiter for the chase view
+{
+  const white = new THREE.MeshBasicMaterial({ color: 0xe8e8ea }), dark = new THREE.MeshBasicMaterial({ color: 0x33363c });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 27, 6, 16).rotateX(Math.PI / 2), white); body.position.y = 4.5;
+  const s = new THREE.Shape([new THREE.Vector2(0, 15), new THREE.Vector2(3, 6), new THREE.Vector2(11.9, -10), new THREE.Vector2(11.9, -13), new THREE.Vector2(-11.9, -13), new THREE.Vector2(-11.9, -10), new THREE.Vector2(-3, 6)]);
+  const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.8, bevelEnabled: false }).rotateX(-Math.PI / 2), white); wing.position.y = 2.6;
+  const under = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(Math.PI / 2), dark); under.scale.z = -1; under.position.y = 2.55;
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8, 6), white); fin.position.set(0, 10, 13);
+  const pods = new THREE.Mesh(new THREE.BoxGeometry(7, 2.4, 6), dark); pods.position.set(0, 6.4, 13);
+  ship.add(body, wing, under, fin, pods); world.add(ship);
+}
+const camera = new THREE.PerspectiveCamera(50, 1, 2, 200000);
+const hud = createHud();
+let state = createState(), opts = { mode: 'cockpit', declutter: 0, map: true, night: 0, brightness: 1, runway };
+let pull = 0; // deg the cockpit camera looks below the nose
+const hand = qs.get('hand'), shapes = document.createElement('div'), seen = {}; let layout = null; shapes.style.cssText = 'position:fixed;inset:0;pointer-events:none'; document.body.append(shapes);
+/** Where thumbs, buttons and captions will be, so that one sees what the symbols have to keep clear of. */
+function drawShapes() {
+  shapes.replaceChildren(); if (!layout) return; const L = layout, box = (r, round, fill = 'rgba(120,130,140,.5)') => { const d = document.createElement('div'); d.style.cssText = `position:absolute;left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px;background:${fill};border-radius:${round}`; shapes.append(d); }, disc = (o) => box({ x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r }, '50%');
+  disc(L.stick); disc(L.action); box(L.lever, '6px'); for (let i = 0; i < 3; i++) box({ x: L.corners.x + i * (L.corners.size + L.corners.gap), y: L.corners.y, w: L.corners.size, h: L.corners.size }, '6px'); box(L.caption, '4px', 'rgba(250,250,240,.35)');
+}
+
+function setBg(name) {
+  const b = BG[name]; if (!b) return;
+  sky.material.uniforms.a.value.set(b.top); sky.material.uniforms.b.value.set(b.hor); sky.material.uniforms.s.value.set(b.sun);
+  groundMat.uniforms.a.value.set(b.ground); groundMat.uniforms.b.value.set(b.ground2); groundMat.uniforms.r.value.set(b.rwy); groundMat.uniforms.f.value.set(b.fog);
+  opts.night = b.night;
+}
+
+// ---------------------------------------------------------------- fixtures
+const FT = FT2M, KT = KT2MS;
+/** Builds a consistent state from pilot-friendly numbers. */
+function make(o) {
+  const s = createState(), g = s.guid;
+  const pitch = (o.pitch || 0) * RAD, roll = (o.roll || 0) * RAD, hdg = (o.hdg || 0) * RAD, gamma = (o.gamma || 0) * RAD, track = (o.track ?? o.hdg ?? 0) * RAD;
+  s.t = 10; s.phase = o.phase; s.pos.x = o.x || 0; s.pos.y = o.ft * FT; s.pos.z = o.z;
+  s.alt = s.radAlt = s.pos.y; s.eas = o.kt * KT; s.tas = s.eas * Math.sqrt(1 / Math.exp(-s.alt / 9000)); s.gs = s.tas * Math.cos(gamma);
+  s.vel.x = Math.sin(track) * s.tas * Math.cos(gamma); s.vel.z = -Math.cos(track) * s.tas * Math.cos(gamma); s.vel.y = s.vs = s.tas * Math.sin(gamma);
+  s.pitch = pitch; s.roll = roll; s.hdg = hdg; s.gamma = gamma; s.track = track; s.nz = o.nz ?? 1; s.mach = s.tas / 330;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdg, -roll, 'YXZ')); Object.assign(s.quat, { x: q.x, y: q.y, z: q.z, w: q.w });
+  s.speedbrake = o.sb ?? 0.5; s.speedbrakeCmd = o.sbCmd ?? s.speedbrake;
+  s.wind.x = o.wx ?? 5; s.wind.z = o.wz ?? 3;
+  g.gammaCmd = (o.gCmd ?? o.gamma ?? 0) * RAD; g.trackCmd = (o.tCmd ?? o.track ?? o.hdg ?? 0) * RAD; g.gammaRef = (o.gRef ?? o.gCmd ?? o.gamma ?? 0) * RAD;
+  g.bankCmd = (o.bCmd ?? o.roll ?? 0) * RAD; g.hErr = (o.hErr || 0) * FT; g.easRef = (o.ktRef ?? o.kt) * KT; g.energy = o.energy || 0; g.sTurn = o.sTurn || 0; g.flareCue = o.cue || 0;
+  g.rangeToGo = o.range ?? Math.max(0, o.z);
+  if (o.hac) Object.assign(g.hac, { active: true, ...o.hac });
+  if (o.gear !== undefined) { s.gear = o.gear; s.gearPos = o.gearPos ?? (o.gear === GEAR.DOWN ? 1 : o.gear === GEAR.TRANSIT ? 0.5 : 0); }
+  if (o.wow) { s.wowMain = true; s.wowNose = !!o.nose; }
+  s.accelX = o.accel || 0; s.chute = o.chute || 0; s.brake = o.brake || 0; s.caution = o.caution || ''; s.autopilot = !!o.auto; s.speedbrakeAuto = o.sbAuto ?? true;
+  return s;
+}
+const P = PHASE;
+const SCENES = {
+  taem: { s: { phase: P.TAEM, ft: 58000, z: 48000, x: -38000, kt: 235, pitch: -4, gamma: -13, hdg: 62, roll: 4, bCmd: 12, gCmd: -12, energy: 0.35, hErr: 2400, range: 78000, sb: 0.65, hac: { x: 5600, z: 13000, r: 6100, dir: 1, turnRemaining: 5.0 }, nz: 1 } },
+  sturn: { s: { phase: P.TAEM, ft: 64000, z: 52000, x: -30000, kt: 245, pitch: -4, gamma: -11, hdg: 40, roll: -30, bCmd: -45, gCmd: -12, energy: 0.9, sTurn: -1, hErr: 6800, range: 82000, sb: 1, hac: { x: 5600, z: 13000, r: 6100, dir: 1, turnRemaining: 5.3 }, nz: 1.2 } },
+  hac: { s: { phase: P.HAC, ft: 21600, x: 10700, z: 14100, kt: 262, pitch: -7, gamma: -17, hdg: 192, roll: 38, bCmd: 44, gCmd: -18.5, ktRef: 270, energy: 0.2, hErr: 700, range: 27500, hac: { x: 5500, z: 13000, r: 5500, dir: 1, turnRemaining: 3.35 }, nz: 1.4, sb: 0.55, sbCmd: 0.6 } },
+  prefinal: { s: { phase: P.PREFINAL, ft: 12800, x: 420, z: 12600, kt: 288, pitch: -12, gamma: -17, hdg: 351, roll: 16, bCmd: 8, tCmd: 357, gCmd: -18.6, ktRef: 295, gRef: -20, hErr: -380, energy: -0.15, range: 12700, sb: 0.4 } },
+  ogs: { s: { phase: P.OGS, ft: 7600, x: -14, z: 8640, kt: 304, pitch: -14.2, gamma: -20.4, hdg: -1.6, track: 0.2, gCmd: -19.6, tCmd: 0.4, gRef: -20, ktRef: 300, hErr: 18, sb: 0.52 } },
+  flarecue: { s: { phase: P.OGS, ft: 2350, x: 4, z: 4260, kt: 301, pitch: -13.6, gamma: -20, hdg: -1, track: 0, gCmd: -20, gRef: -20, ktRef: 300, hErr: 0, sb: 0.4, cue: 0.72 } },
+  preflare: { s: { phase: P.PREFLARE, ft: 1240, x: 3, z: 2950, kt: 293, pitch: -3.5, gamma: -13.4, hdg: -1, track: 0, gCmd: -12.1, gRef: -11.6, ktRef: 295, hErr: -30, nz: 1.33, sb: 0.2, cue: 1 } },
+  short: { s: { phase: P.IGS, ft: 262, x: -3, z: 1640, kt: 262, pitch: 4.6, gamma: -2.1, hdg: -2, track: 0.1, gCmd: -1.7, gRef: -1.5, ktRef: 262, gear: GEAR.TRANSIT, sb: 0.15, cue: 1 } },
+  gearup: { s: { phase: P.IGS, ft: 262, x: -3, z: 1640, kt: 262, pitch: 4.6, gamma: -2.1, hdg: -2, track: 0.1, gCmd: -1.7, gRef: -1.5, gear: GEAR.UP, sb: 0.15, cue: 1, caution: 'GEAR' } },
+  flare100: { s: { phase: P.IGS, ft: 100, x: -2, z: 560, kt: 236, pitch: 6.8, gamma: -1.7, hdg: -1.2, track: 0.1, gCmd: -1.5, gRef: -1.5, gear: GEAR.DOWN, sb: 0.15, cue: 1 } },
+  flare30: { s: { phase: P.FLARE, ft: 30, x: -2, z: -120, kt: 219, pitch: 8.2, gamma: -1.05, hdg: -1.2, track: 0.1, gCmd: -0.9, gRef: -1, gear: GEAR.DOWN, sb: 0.15, cue: 1 } },
+  flare8: { s: { phase: P.FLARE, ft: 8, x: -1, z: -560, kt: 203, pitch: 9.8, gamma: -0.5, hdg: -1, track: 0, gCmd: -0.45, gRef: -0.5, gear: GEAR.DOWN, sb: 0.15, cue: 1 } },
+  sinking: { s: { phase: P.FLARE, ft: 30, x: -2, z: -120, kt: 219, pitch: 5, gamma: -3.2, hdg: -1.2, track: 0.1, gCmd: -0.9, gRef: -1, gear: GEAR.DOWN, sb: 0.15, cue: 1, caution: 'SINK RATE' } },
+  balloon: { s: { phase: P.FLARE, ft: 26, x: -2, z: -420, kt: 214, pitch: 10.5, gamma: 0.9, hdg: -1.2, track: 0.1, gCmd: -0.7, gRef: -1, gear: GEAR.DOWN, sb: 0.15, cue: 1 } },
+  derotate: { s: { phase: P.ROLLOUT, ft: 0, x: 1, z: -1010, kt: 186, pitch: 6.5, gamma: 0, hdg: -0.5, track: 0, gear: GEAR.DOWN, wow: 1, sb: 0.7, sbCmd: 1, accel: -1.5, chute: CHUTE.REEFED } },
+  rollout: { s: { phase: P.ROLLOUT, ft: 0, x: 3, z: -2350, kt: 128, pitch: -2.5, gamma: 0, hdg: -0.3, track: 0, gear: GEAR.DOWN, wow: 1, nose: 1, sb: 1, accel: -2.7, brake: 0.5, chute: CHUTE.FULL } },
+  long: { s: { phase: P.ROLLOUT, ft: 0, x: 3, z: -3700, kt: 118, pitch: -2.5, gamma: 0, hdg: -0.3, track: 0, gear: GEAR.DOWN, wow: 1, nose: 1, sb: 1, accel: -1.1, brake: 0.1, caution: 'BRAKES' } },
+  caution: { s: { phase: P.OGS, ft: 5200, x: 90, z: 6200, kt: 332, pitch: -20, gamma: -25, hdg: 3, track: 3, gCmd: -14, tCmd: -4, gRef: -20, ktRef: 300, hErr: -900, sb: 0.9, sbCmd: 1, caution: 'LOW ENERGY', energy: -0.7, sbAuto: false } },
+  limited: { s: { phase: P.PREFINAL, ft: 11000, x: 1900, z: 12600, kt: 280, pitch: 6, gamma: -18, hdg: 330, track: 326, roll: -20, bCmd: 30, tCmd: 5, gCmd: -19, gRef: -20, hErr: 1500, energy: 0.6, range: 12900 } },
+  hudfail: { s: { phase: P.IGS, ft: 180, x: -3, z: 1000, kt: 250, pitch: 5.5, gamma: -1.8, hdg: -2, track: 0.1, gCmd: -1.5, gRef: -1.5, gear: GEAR.DOWN, sb: 0.15, cue: 1 }, o: { fail: true }, adv: 3.5 },
+  chase: { s: { phase: P.OGS, ft: 5600, x: -10, z: 6500, kt: 303, pitch: -14, gamma: -20.3, hdg: -1.2, track: 0.3, gCmd: -19.4, tCmd: 0.6, gRef: -20, sb: 0.5, cue: 0 }, o: { mode: 'chase' } },
+  chaseflare: { s: { phase: P.FLARE, ft: 34, x: -2, z: -120, kt: 219, pitch: 8.2, gamma: -1.2, hdg: -1.2, track: 0.1, gCmd: -0.9, gRef: -1, gear: GEAR.DOWN, sb: 0.15, cue: 1 }, o: { mode: 'chase' } },
+  chasehac: { s: { phase: P.HAC, ft: 21600, x: 10700, z: 14100, kt: 262, pitch: -7, gamma: -17, hdg: 192, roll: 38, bCmd: 44, gCmd: -18.5, energy: 0.2, range: 27500, hac: { x: 5500, z: 13000, r: 5500, dir: 1, turnRemaining: 3.35 }, nz: 1.4 }, o: { mode: 'chase' } },
+  chaseroll: { s: { phase: P.ROLLOUT, ft: 0, x: 3, z: -2350, kt: 128, pitch: -2.5, gamma: 0, hdg: -0.3, track: 0, gear: GEAR.DOWN, wow: 1, nose: 1, sb: 1, accel: -2.7, brake: 0.5, chute: CHUTE.FULL }, o: { mode: 'chase' } },
+};
+
+const eye = new THREE.Vector3(), quat = new THREE.Quaternion(), tilt = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+function aim() {
+  quat.set(state.quat.x, state.quat.y, state.quat.z, state.quat.w);
+  ship.visible = opts.mode === 'chase';
+  ship.position.set(state.pos.x, state.pos.y, state.pos.z); ship.quaternion.copy(quat);
+  if (opts.mode === 'chase') {
+    const h = state.track, d = 62, up = 13;
+    camera.position.set(state.pos.x - Math.sin(h) * d * Math.cos(state.gamma), state.pos.y - Math.sin(state.gamma) * d + up, state.pos.z + Math.cos(h) * d * Math.cos(state.gamma));
+    camera.lookAt(state.pos.x + Math.sin(h) * 40, state.pos.y + 4 + Math.sin(state.gamma) * 40, state.pos.z - Math.cos(h) * 40);
+  } else {
+    eye.set(-0.6, 5.3, -14.5).applyQuaternion(quat);
+    camera.position.set(state.pos.x + eye.x, Math.max(state.pos.y + eye.y, 2.5), state.pos.z + eye.z);
+    camera.quaternion.copy(quat).multiply(tilt.setFromAxisAngle(X, hand !== null ? seen.pitch : -pull * RAD));
+  }
+}
+function size() {
+  const w = innerWidth, h = innerHeight, dpr = Number(qs.get('dpr') || devicePixelRatio);
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h); camera.aspect = w / h; camera.fov = Number(qs.get('fov') || (opts.mode === 'chase' ? 55 : 50)); camera.updateProjectionMatrix(); hud.resize(w, h, dpr);
+  if (hand !== null) {
+    layout = hand === '1' ? computeLayout({ w, h, touch: true, crease: creaseOf({ w, h, screenW: 669, screenH: 951 }), lefty: qs.has('lefty') }) : null; hud.setLayout(layout, true); drawShapes();
+    const v = layout ? layout.view : { w, h }; camera.aspect = v.w / v.h; frame(camera.aspect, seen, layout ? layout.mode : 'held'); if (opts.mode !== 'chase') camera.fov = seen.fov; camera.updateProjectionMatrix();
+  }
+}
+function render(dt = 0) {
+  aim(); hud.update(state, camera, opts, dt);
+  renderer.info.autoReset = false; renderer.info.reset();
+  const v = layout?.view; renderer.setViewport(0, v ? innerHeight - v.h : 0, innerWidth, v ? v.h : innerHeight); renderer.clear(); renderer.render(world, camera); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  const c0 = renderer.info.render.calls, t0 = renderer.info.render.triangles;
+  renderer.render(hud.scene, hud.camera);
+  dev.calls = renderer.info.render.calls - c0; dev.tris = renderer.info.render.triangles - t0; dev.strokes = hud.g.n;
+}
+const dev = window.hudDev = {
+  hud, renderer, camera, SCENES, BG, get state() { return state; }, opts, make, render, calls: 0, tris: 0, strokes: 0,
+  show(name, bg, over, stateOver) {
+    const sc = SCENES[name]; if (!sc) return 'no scene ' + name;
+    for (const k of Object.keys(opts)) delete opts[k];
+    Object.assign(opts, { mode: 'cockpit', declutter: Number(qs.get('lvl') || 0), map: true, night: 0, brightness: 1, runway }, sc.o, over);
+    pull = opts.pull || 0;
+    state = make({ ...sc.s, ...stateOver }); size(); if (bg) setBg(bg); else setBg(dev.bg || 'day'); dev.bg = bg || dev.bg || 'day';
+    hud.reset(); aim();
+    const n = Math.round((sc.adv ?? 2.45) * 30); // settle the smoothing and pass the start-up flashes
+    for (let i = 0; i < n; i++) { hud.update(state, camera, opts, 1 / 30); state.t += 1 / 30; }
+    render(1 / 60); return `${name} ${dev.calls} calls ${dev.tris} tris ${dev.strokes} strokes`;
+  },
+  adv(sec) { for (let i = 0; i < Math.round(sec * 30); i++) { state.t += 1 / 30; hud.update(state, camera, opts, 1 / 30); } render(0); },
+  /** Contact sheet: centre crops of several scenes, 1:1. items = [[scene, bg, opts, state], ...]; dy shifts the crop down. */
+  sheet(items, cw, ch, cols, dx = 0, dy = 0) {
+    let c = document.getElementById('sheet'); if (!c) { c = document.createElement('canvas'); c.id = 'sheet'; c.style.cssText = 'position:fixed;left:0;top:0'; document.body.append(c); }
+    c.hidden = !items; if (!items) return;
+    c.width = cw * cols; c.height = ch * Math.ceil(items.length / cols); const k = c.getContext('2d'); k.font = '13px sans-serif';
+    items.forEach((it, i) => { dev.show(...it); const x = i % cols * cw, y = Math.floor(i / cols) * ch; k.drawImage(renderer.domElement, (innerWidth - cw) / 2 + dx, (innerHeight - ch) / 2 + dy, cw, ch, x, y, cw, ch); k.fillStyle = '#f0f'; k.fillText(it[0] + ' ' + (it[1] || ''), x + 6, y + 14); k.fillRect(x, y, cw, 1); k.fillRect(x, y, 1, ch); });
+  },
+  /** Pixel peeping: magnify the canvas around a CSS point; zoom() resets. */
+  zoom(x, y, k) { const c = renderer.domElement.style; c.imageRendering = 'pixelated'; c.transformOrigin = '0 0'; c.transform = k ? `scale(${k}) translate(${-x + innerWidth / 2 / k}px, ${-y + innerHeight / 2 / k}px)` : ''; },
+  /** CPU cost of update() only, ms per call. */
+  bench(name, n = 4000) { dev.show(name); const t0 = performance.now(); for (let i = 0; i < n; i++) { state.t += 1 / 60; hud.update(state, camera, opts, 1 / 60); } return ((performance.now() - t0) / n).toFixed(4); },
+};
+// ---------------------------------------------------------------- live run on the real sim (autopilot by default)
+let sim = null, acc = 0, playing = 0;
+const pads = { pitch: 0, roll: 0 };
+dev.fly = async (mission = {}, over = {}, o = {}) => {
+  const [{ Sim, DT }, { createControls }] = await Promise.all([import('/src/sim/sim.js'), import('/src/shared/state.js')]);
+  sim = new Sim({ start: { preset: 'final' }, ...mission }, { seed: o.seed || 3, assist: 'pilot' }); sim.DT = DT; sim.c = createControls(); sim.c.autopilot = o.auto !== false; sim.c.gear = false;
+  for (const k of Object.keys(opts)) delete opts[k];
+  Object.assign(opts, { mode: 'cockpit', declutter: 0, map: true, night: 0, brightness: 1, runway }, over); pull = opts.pull ?? 5;
+  state = sim.state; size(); setBg(dev.bg || 'day'); hud.reset(); acc = 0; hud.update(state, camera, opts, 0); render(0);
+};
+/** Advance the live run. track(state, hud) is called once per rendered frame when given. */
+dev.run = (sec, each) => {
+  for (let i = 0; i < Math.round(sec * 60) && !sim.over; i++) {
+    for (let k = 0; k < 2; k++) { if (state.radAlt < 95 && state.guid.rangeToGo < 4000) sim.c.gear = true; if (state.wowMain) sim.c.chute = true; if (state.wowMain && state.gs < 72) sim.c.brake = 0.6; if (sim.hand) sim.hand(sim.c, state); sim.step(sim.c); }
+    aim(); hud.update(state, camera, opts, 1 / 60); if (each) each(state, hud);
+  }
+  if (sec > 0.02) render(0); return `${state.phase} t${state.t.toFixed(1)} alt${(state.alt * 3.28).toFixed(0)} kt${(state.eas * 1.944).toFixed(0)} over ${sim.over}`;
+};
+/** Contact sheet of a live run, one crop per condition. at = [state => bool, ...] in flight order. */
+dev.strip = (at, cw, ch, cols, dx = 0, dy = 0, each) => {
+  dev.sheet([], cw, ch, cols); const c = document.getElementById('sheet'); c.hidden = false; c.width = cw * cols; c.height = ch * Math.ceil(at.length / cols); const k = c.getContext('2d'); k.font = '13px sans-serif';
+  at.forEach((f, i) => { for (let n = 0; n < 6000 && !f(state) && !sim.over; n++) dev.run(1 / 60, each); render(0); const x = i % cols * cw, y = Math.floor(i / cols) * ch; k.drawImage(renderer.domElement, (innerWidth - cw) / 2 + dx, (innerHeight - ch) / 2 + dy, cw, ch, x, y, cw, ch); k.fillStyle = '#f0f'; k.fillText(state.phase + ' ' + (state.radAlt * 3.28).toFixed(0), x + 6, y + 14); k.fillRect(x, y, cw, 1); k.fillRect(x, y, 1, ch); });
+};
+dev.play = () => { playing = playing ? 0 : 1; let last = performance.now(); const f = (n) => { if (!playing) return; const dt = Math.min(0.05, (n - last) / 1000); last = n; dev.run(dt || 1 / 60); requestAnimationFrame(f); }; requestAnimationFrame(f); };
+
+addEventListener('resize', () => { size(); render(0); });
+
+const nav = document.getElementById('nav');
+for (const n of Object.keys(SCENES)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { dev.current = n; dev.show(n); }; nav.append(b); }
+const sel = document.createElement('select'); for (const b of Object.keys(BG)) sel.add(new Option(b)); sel.onchange = () => { dev.bg = sel.value; setBg(sel.value); render(0); }; nav.append(sel);
+for (const m of ['taem', 'hac', 'final', 'flare']) { const b = document.createElement('button'); b.textContent = '> ' + m; b.onclick = async () => { playing = 0; await dev.fly({ start: { preset: m } }); dev.play(); }; nav.append(b); }
+const lv = document.createElement('button'); lv.textContent = 'declutter'; lv.onclick = () => { opts.declutter = (opts.declutter + 1) % 3; dev.adv(1); }; nav.append(lv);
+
+dev.show(qs.get('scene') || 'ogs', qs.get('bg') || 'day');
+</script>

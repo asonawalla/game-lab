@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><title>world dev</title>
+<style>html,body{margin:0;background:#222;color:#ddd;font:13px system-ui}canvas{display:block}#c{position:fixed;left:8px;top:8px;background:#0009;padding:6px 8px;border-radius:4px}button,select{font:inherit}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<canvas id="v"></canvas><div id="c" hidden></div>
+<script type="module">
+// World lab. Console:  look('ksc33','ogs')  look({site,rwy,t,day,vis,...}, {x,y,z,az,pitch,fov})  sheet([[scene,view],...], cols)
+//   A scene is one of SCENES, a mission id of the game ('sts-90': its own air, clouds and seed) or an object like those in SCENES.
+//   Views are positions in the runway frame: d = metres before the threshold (negative = down the runway), y = height, x = right.
+//   Drag to look, wheel = height, arrow keys = move. Nothing renders unless something changed.
+import * as THREE from 'three';
+import { computeEnv } from '/src/world/env.js';
+import { createWorld } from '/src/world/world.js';
+import { SITES } from '/src/world/sites.js';
+import { missionById } from '/src/game/missions.js';
+
+export const SCENES = {
+  ksc33: { site: 'ksc', rwy: '33', t: 10, day: 100, vis: 32000, cover: 0.12, base: 1300, top: 2300 },
+  ksc15: { site: 'ksc', rwy: '15', t: 15.5, day: 100, vis: 32000, cover: 0.12, base: 1300, top: 2300 },
+  kscdusk: { site: 'ksc', rwy: '33', t: 18.1, day: 80, vis: 28000, cover: 0.2, base: 1300, top: 2300 },
+  kscnight: { site: 'ksc', rwy: '33', t: 1.5, day: 60, vis: 28000, cover: 0.1, base: 1300, top: 2100 },
+  kscnight15: { site: 'ksc', rwy: '15', t: 1.5, day: 60, vis: 28000, cover: 0.1, base: 1300, top: 2100 },
+  edw22: { site: 'edw', rwy: '22', t: 10.5, day: 104, vis: 90000, cover: 0 },
+  edw17: { site: 'edw', rwy: '17', t: 8.2, day: 104, vis: 80000, cover: 0 },
+  edw23: { site: 'edw', rwy: '23', t: 10.3, day: 104, vis: 80000, cover: 0 },
+  edwdusk: { site: 'edw', rwy: '22', t: 17.9, day: 90, vis: 70000, cover: 0 },
+  edwnight: { site: 'edw', rwy: '22', t: 0.6, day: 248, vis: 70000, cover: 0 },
+  wsh17: { site: 'wsh', rwy: '17', t: 9, day: 89, vis: 60000, cover: 0 },
+  wsh23: { site: 'wsh', rwy: '23', t: 16, day: 89, vis: 60000, cover: 0 },
+  wshdusk: { site: 'wsh', rwy: '17', t: 18.0, day: 89, vis: 60000, cover: 0 },
+  wshnight: { site: 'wsh', rwy: '17', t: 2, day: 89, vis: 60000, cover: 0 },
+};
+export const VIEWS = {
+  taem: { d: 95000, x: 20000, y: 26000, az: -10, pitch: -14, fov: 60 },
+  high: { d: 26000, x: 4000, y: 26000, az: 0, pitch: -40, fov: 60 },
+  ten: { d: 19000, x: 3000, y: 10000, az: 0, pitch: -24, fov: 55 },
+  hac: { d: 11000, x: 7000, y: 6500, az: -60, pitch: -16, fov: 60 },
+  ogs: { d: 10400, x: 0, y: 2950, az: 0, pitch: -13, fov: 55 },
+  three: { d: 5200, x: 0, y: 1060, az: 0, pitch: -13, fov: 55 },
+  preflare: { d: 3950, x: 0, y: 600, az: 0, pitch: -10, fov: 55 },
+  igs: { d: 900, x: 0, y: 42, az: 0, pitch: -1, fov: 55 },
+  thresh: { d: 60, x: 0, y: 30, az: 0, pitch: -4, fov: 60 },
+  eye: { d: -760, x: 0, y: 6, az: 0, pitch: -1, fov: 60 },
+  eyeR: { d: -1400, x: 5, y: 6, az: 70, pitch: 0, fov: 60 },
+  eyeL: { d: -1400, x: -5, y: 6, az: -70, pitch: 0, fov: 60 },
+  tower: { d: -2150, x: 380, y: 27, az: -70, pitch: -3, fov: 45 },
+  down: { d: -300, x: 20, y: 140, az: 20, pitch: -50, fov: 60 },
+  grass: { d: -1000, x: 90, y: 2, az: 30, pitch: -6, fov: 60 },
+};
+const canvas = document.getElementById('v');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.setPixelRatio(1); renderer.autoClear = false; renderer.info.autoReset = false;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 16 / 9, 2, 200000);
+let world = null, env = null, curKey = '', T = 20, last = null;
+const q = new URLSearchParams(location.search); window.QUALITY = q.get('q') || 'high';
+function setScene(name) {
+  const mission = typeof name === 'string' && !SCENES[name] ? missionById(name) : null;
+  const s = mission ? { site: mission.site, rwy: mission.runway, mission: name } : typeof name === 'string' ? SCENES[name] : name, k = JSON.stringify([s, window.QUALITY]); if (k === curKey) return; curKey = k;
+  const site = SITES[s.site], t0 = performance.now();
+  env = computeEnv(mission || { id: 'dev', timeOfDay: s.t, dayOfYear: s.day, visibilityM: s.vis, clouds: { cover: s.cover, baseM: s.base, topM: s.top, cirrus: s.cirrus }, wind: { kt: s.wind ?? 10, fromDeg: s.from ?? 200 } }, site, site.runways[s.rwy]);
+  const t1 = performance.now();
+  if (world) world.dispose();
+  world = createWorld({ siteId: s.site, runwayId: s.rwy, env, quality: window.QUALITY, renderer }); scene.add(world.group);
+  renderer.toneMappingExposure = env.exposure;
+  window.world = world; window.env = env; window.timing = { env: t1 - t0, build: performance.now() - t1, parts: world.timing.map(([n, t]) => n + ' ' + t.toFixed(0)).join(', ') };
+}
+function draw(v, x, y, w, h, dt = 0.016) {
+  if (typeof v === 'string') v = VIEWS[v];
+  cam.fov = v.fov ?? 55; cam.aspect = w / h; cam.updateProjectionMatrix();
+  cam.position.set(v.x ?? 0, v.y, v.d ?? 0); cam.rotation.set((v.pitch ?? 0) * Math.PI / 180, -(v.az ?? 0) * Math.PI / 180, (v.roll ?? 0) * Math.PI / 180, 'YXZ'); cam.updateMatrixWorld(true);
+  world.update(cam, v.state || null, dt, T);
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.setScissorTest(true); renderer.clear(); renderer.render(scene, cam);
+}
+window.look = (s, v, w = innerWidth, h = innerHeight) => {
+  last = [s, v]; setScene(s); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, true);
+  renderer.info.reset(); const t = performance.now(); draw(v, 0, 0, w, h); const r = renderer.info;
+  return JSON.stringify({ calls: r.render.calls, tris: r.render.triangles, points: r.render.points, tex: r.memory.textures, geo: r.memory.geometries, prog: r.programs.length, ms: Math.round(performance.now() - t), timing: window.timing });
+};
+window.sheet = (cells, cols = 2, w = 640, h = 360) => {
+  const rows = Math.ceil(cells.length / cols); renderer.setSize(cols * w, rows * h, true); renderer.setScissorTest(false); renderer.clear();
+  cells.forEach(([s, v], i) => { setScene(s); draw(v, (i % cols) * w, (rows - 1 - (i / cols | 0)) * h, w - 2, h - 2); }); return cells.length + ' ' + JSON.stringify(window.timing);
+};
+window.lab = { THREE, renderer, scene, cam, SCENES, VIEWS, setT: (t) => (T = t), step: (dt) => { T += dt; world.update(cam, null, dt, T); } };
+const st = { ...VIEWS.ogs };
+if (!q.has('idle')) look(q.get('s') || 'ksc33', st);
+let drag = false; const redraw = () => requestAnimationFrame(() => look(last[0], { ...st }));
+canvas.addEventListener('pointerdown', () => (drag = true)); addEventListener('pointerup', () => (drag = false));
+addEventListener('pointermove', (e) => { if (!drag) return; st.az -= e.movementX * 0.15; st.pitch = Math.max(-89, Math.min(89, st.pitch + e.movementY * 0.15)); redraw(); });
+addEventListener('wheel', (e) => { st.y = Math.max(2, Math.min(28000, st.y * Math.exp(e.deltaY * 0.001))); redraw(); });
+addEventListener('keydown', (e) => { const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]; if (!k) return; const m = Math.max(5, st.y * 0.2), a = st.az * Math.PI / 180; st.x += (k[0] * Math.cos(a) - k[1] * Math.sin(a)) * m; st.d += (k[1] * Math.cos(a) + k[0] * Math.sin(a)) * m; redraw(); });
+window.READY = true;
+</script>
