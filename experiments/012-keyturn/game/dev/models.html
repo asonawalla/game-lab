@@ -1,0 +1,123 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Keyturn model line-up</title>
+<link rel="stylesheet" href="../css/base.css">
+<style>
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  nav { position: fixed; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 2; }
+  nav button { background: var(--bakelite); color: var(--cream); padding: 6px 10px; border-radius: 6px; font-weight: 600; }
+  nav button[aria-pressed=true] { background: var(--brass); color: var(--ink); }
+  #info { position: fixed; right: 8px; bottom: 6px; color: #222; font-weight: 600; background: #fff9; padding: 2px 6px; z-index: 2; }
+  #cards { position: fixed; inset: 46px 0 0; display: none; flex-wrap: wrap; gap: 8px; padding: 12px; align-content: start; background: #9fbfae; z-index: 1; }
+  #cards figure { margin: 0; width: 76px; } #cards img { width: 76px; height: 76px; display: block; background: #21332d; border-radius: 8px; } #cards figcaption { font-size: 12px; color: #14201b; text-align: center; }
+  .bare nav, .bare #info { display: none; }
+</style>
+<nav></nav><div id="info"></div><div id="cards"></div><canvas></canvas>
+<script type="module">
+import * as THREE from '../vendor/three.module.min.js';
+import * as M from '../src/view/models.js';
+import { renderPortraits } from '../src/view/portraits.js';
+import { UNITS, COMBAT_UNITS } from '../src/sim/data.js';
+
+const THEMES = {
+  salt: { ground: 0xe9dcc0, line: 0xcdbd99, sky: '#dcebf2', bounce: '#e2c79a', sun: '#fff0d0', i: 2.55, h: 1.62, dir: [-0.62, 1.12, 0.42] },
+  rust: { ground: 0xd98a58, line: 0xb8683c, sky: '#f6d9bc', bounce: '#c4683e', sun: '#ffe0b2', i: 3, h: 1.3, dir: [-0.95, 0.88, 0.5] },
+  delta: { ground: 0xa9bf6a, line: 0x86a04c, sky: '#dff0ea', bounce: '#a9ac5c', sun: '#fff0c2', i: 2.6, h: 1.55, dir: [-0.66, 1.05, 0.46] },
+  tundra: { ground: 0xe6eef4, line: 0xb9cbd9, sky: '#bcd8f3', bounce: '#c5d3e2', sun: '#fff1da', i: 2.35, h: 1.72, dir: [-0.72, 0.92, 0.5] },
+  night: { ground: 0x5b7187, line: 0x43566a, sky: '#8fb4e6', bounce: '#4a5a70', sun: '#cfe0ff', i: 2.5, h: 1.75, dir: [0.55, 1.05, 0.55] },
+};
+const canvas = document.querySelector('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), sun = new THREE.DirectionalLight(), sky = new THREE.HemisphereLight(), camera = new THREE.PerspectiveCamera(20, 1, 1, 400);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.035; sun.shadow.radius = 2.2; scene.add(sun, sun.target, sky);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 1 })); ground.receiveShadow = true; scene.add(ground);
+const hexes = new THREE.Group(); scene.add(hexes);
+const hexGeo = new THREE.RingGeometry(1.09, 1.13, 6, 1, Math.PI / 6).rotateX(-Math.PI / 2), hexMat = new THREE.MeshBasicMaterial();
+const S = { mode: 'units', theme: 'salt', type: 'bastion', side: -1, view: 'wide', px: 0, t: 0, yaw: 0, spin: 0, x: 0, z: 0, auto: true };
+let things = [];
+const hex = (x, z) => { const h = new THREE.Mesh(hexGeo, hexMat); h.position.set(x, 0.01, z); hexes.add(h); };
+const put = (m, x, z, yaw, state, tick) => { const root = m.root; root.position.set(x, 0, z); root.rotation.y = -yaw; scene.add(root); things.push({ m, x, z, yaw, state, tick, cd: Math.random() }); return m; };
+const unit = (type, side, x, z, state = {}, yaw = side ? Math.PI : 0) => { hex(x, z); return put(M.makeUnit(type, side), x, z, yaw, { moving: false, speed: 1, aim: null, stunned: false, hp: 1, ...state }, 'unit'); };
+const ALL = [...COMBAT_UNITS, 'harvester'];
+const MODES = {
+  units() { ALL.forEach((t, i) => { const c = i % 6, r = (i / 6) | 0; for (const s of [0, 1]) unit(t, s, c * 2 - 5 + (s ? 6.6 : -6.6) , (r - 1) * 2.3 + 0.2); }); return [24.5, 7.4]; },
+  side() { ALL.forEach((t, i) => { const c = i % 6, r = (i / 6) | 0; unit(t, S.side < 0 ? 0 : S.side, (c - 2.5) * 2.05, (r - 1) * 2.3 + 0.2, S.state); }); return [12.6, 7.4]; },
+  states() { const st = [{}, { moving: true }, { fire: true, aim: 0.7 }, { stunned: true }, { hp: 0.55 }, { hp: 0.2, moving: true }]; for (const s of [0, 1]) st.forEach((q, i) => unit(S.type, s, (i - 2.5) * 2.05, s * 2.4 - 1.2, { ...q, aim: q.aim !== undefined ? (s ? Math.PI - q.aim : q.aim) : null })); return [12.6, 5.4]; },
+  // One animation frozen at successive moments, like a flip book.
+  frames() {
+    const types = [].concat(S.types || S.type), n = S.n || 6, gap = S.gap || 0.12;
+    types.forEach((t, r) => { for (let i = 0; i < n; i++) { const u = unit(t, S.side < 0 ? r & 1 : S.side, (i - (n - 1) / 2) * 2.05, (r - (types.length - 1) / 2) * 2.3, { ...S.state }); const q = things[things.length - 1]; for (let k = 0; k < 24; k++) u.update(0.04, { ...q.state, ...S.pre }); for (let k = 0; k < i * 4; k++) u.update(gap / 4, { ...q.state, fired: k === 1 && S.shoot }); q.hold = true; } });
+    return [n * 2.05 + 0.4, types.length * 2.3 + 0.4];
+  },
+  one() { unit(S.type, S.side < 0 ? 0 : S.side, 0, 0, S.state); return [2.6, 2.4]; },
+  props() {
+    const at = (x, z) => (hex(x, z), [x, z]);
+    [0.02, 0.32, 0.7, 0.96].forEach((e, i) => { put(M.makeSilo(), ...at(i * 2.3 - 8.2, -3.4), 0, { phase: 'count', t: 60 * (1 - e), total: 60, leader: [-1, 0, 1, 0][i] }); });
+    [{ owner: -1 }, { owner: 0 }, { owner: 1 }, { owner: 1, turner: 0, turn: 0.55 }, { owner: -1, jam: 5 }].forEach((k, i) => put(M.makeKey(), ...at(i * 2.3 - 8.2, 0), 0, { turner: -1, turn: 0, jam: 0, ...k }));
+    [0, 1].forEach((s) => ['barracks', 'factory', 'airfield'].forEach((k, i) => { put(M.makeStructure(k, s), ...at(i * 2.1 + 4.2, s * 2.3 - 3.4), s ? Math.PI : 0, {}); }));
+    [0, 1].forEach((s) => [1, 0.62, 0.35, 0.1].forEach((hp, i) => put(M.makeBase(s), ...at(i * 2.4 - 8.2 + s * 9.8, 3.4), s ? Math.PI : 0, { hp })));
+    put(M.makeCrate(), ...at(3.6, 1), 0, {}); put(M.makeCrystals(), ...at(5.8, 1), 0, {}); const p = M.makePod(0); p.setOpen(1); put(p, ...at(8, 1), 0, {}); put(M.makePod(1), ...at(10, 1), 0, {});
+    return [22, 11.5];
+  },
+  silo() {
+    const st = [[60, -1], [50, 0], [38, 1], [22, 0], [6, 1], [0, -1, 'deadlock'], [2.4, 0, 'flight'], [0.4, 0, 'flight']];
+    st.forEach(([t, leader, phase], i) => { const x = ((i % 4) - 1.5) * 2.6, z = ((i / 4) | 0) * 3 - 1; hex(x, z); put(M.makeSilo(), x, z, 0, { phase: phase || 'count', t, total: 60, leader }); });
+    return [11, 7];
+  },
+  prop() {
+    const k = S.type, q = S.state || {};
+    if (k === 'silo') put(M.makeSilo(), 0, 0, 0, { phase: 'count', t: 20, total: 60, leader: 0, ...q });
+    else if (k === 'key') put(M.makeKey(), 0, 0, 0, { owner: 0, turner: -1, turn: 0, jam: 0, ...q });
+    else if (k === 'base') put(M.makeBase(S.side), 0, 0, 0, { hp: 1, ...q });
+    else if (k === 'crate' || k === 'crystals') put(k === 'crate' ? M.makeCrate() : M.makeCrystals(), 0, 0, 0, {});
+    else if (k === 'pod') { const p = M.makePod(S.side); p.setOpen(q.open ?? 1); put(p, 0, 0, 0, {}); } else { const m = M.makeStructure(k, S.side); if (q.p !== undefined) m.setProgress(q.p); put(m, 0, 0, 0, {}); }
+    return [3.1, 3.1];
+  },
+};
+let span = [20, 10];
+function build() {
+  for (const q of things) { scene.remove(q.m.root); q.m.dispose?.(); } things = []; hexes.clear();
+  const th = THEMES[S.theme]; ground.material.color.set(th.ground); hexMat.color.set(th.line); scene.background = new THREE.Color(th.ground);
+  sun.color.set(th.sun); sun.intensity = th.i; sun.position.set(...th.dir).normalize().multiplyScalar(40); sky.color.set(th.sky); sky.groundColor.set(th.bounce); sky.intensity = th.h;
+  span = MODES[S.mode](); size();
+  const b = Math.max(...span) / 2 + 2, c = sun.shadow.camera; Object.assign(c, { left: -b, right: b, top: b, bottom: -b, near: 5, far: 80 }); c.updateProjectionMatrix();
+  document.querySelectorAll('nav button').forEach((e) => e.setAttribute('aria-pressed', S.mode === e.dataset.mode || S.theme === e.dataset.theme || S.type === e.dataset.type));
+}
+function size() {
+  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(devicePixelRatio); renderer.setSize(w, h, false); camera.aspect = w / h;
+  // S.px fixes the scale in css px per hex (2 units); otherwise fit what is shown.
+  const e = ((S.elev || 54) * Math.PI) / 180, tall = S.view === 'tall', need = S.px ? w / (S.px / 2) : Math.max(tall ? span[1] : span[0], ((tall ? span[0] : span[1]) * Math.sin(e) + 1.6) * camera.aspect);
+  const d = need / 2 / Math.tan((camera.fov * Math.PI) / 360) / camera.aspect, y = S.mode === 'one' ? (S.y ?? (UNITS[S.type].layer === 'air' ? 1.45 : 0.45)) : S.mode === 'prop' ? 0.6 : 0.3;
+  const cx = S.x, cz = S.z;
+  camera.position.set(cx - (tall ? Math.cos(e) * d : 0), y + Math.sin(e) * d, cz + (tall ? 0 : Math.cos(e) * d)); camera.up.set(tall ? 1 : 0, tall ? 0 : 1, tall ? 0 : 0); camera.lookAt(cx, y, cz); camera.near = Math.max(1, d - 30); camera.far = d + 60; camera.updateProjectionMatrix();
+}
+function step(ms) {
+  const n = Math.max(1, Math.round(ms / 33)), dt = ms / 1000 / n;
+  for (let i = 0; i < n; i++) {
+    S.t += dt;
+    for (const q of things) {
+      if (q.hold) continue;
+      const s = q.state; if (S.spin) q.yaw += S.spin * dt; q.m.root.rotation.y = -(q.yaw + S.yaw);
+      if (q.tick === 'unit') { q.cd -= dt; const f = s.fire && q.cd <= 0; if (f) q.cd = UNITS[q.m.root.name.split(':')[0]].reload; q.m.update(dt, { ...s, fired: f, t: S.t }); }
+      else { if (S.run && s.phase === 'count') s.t = Math.max(0, s.t - dt); q.m.update(dt, s); }
+    }
+  }
+}
+function render() { renderer.render(scene, camera); const i = renderer.info.render; document.querySelector('#info').textContent = `${i.calls} calls, ${(i.triangles / 1000).toFixed(1)}k tris`; return { calls: i.calls, tris: i.triangles }; }
+async function cards(side = 0) {
+  const el = document.querySelector('#cards'); el.style.display = 'flex'; el.innerHTML = '';
+  const map = await renderPortraits(S.passed ? renderer : null, side, 152);
+  for (const [k, pic] of map) { const f = document.createElement('figure'); f.append(pic, Object.assign(document.createElement('figcaption'), { textContent: k })); el.append(f); }
+  return map.size;
+}
+const nav = document.querySelector('nav'), btn = (label, data, fn) => { const b = document.createElement('button'); b.textContent = label; Object.assign(b.dataset, data); b.onclick = fn; nav.append(b); };
+for (const m in MODES) btn(m, { mode: m }, () => set({ mode: m })); btn('portraits', {}, () => cards(S.side < 0 ? 0 : S.side));
+for (const t in THEMES) btn(t, { theme: t }, () => set({ theme: t })); for (const t of ALL) btn(t, { type: t }, () => set({ type: t, mode: S.mode === 'states' ? 'states' : 'one' }));
+function set(o) { document.querySelector('#cards').style.display = 'none'; Object.assign(S, { state: undefined, x: 0, z: 0, px: 0, yaw: 0, spin: 0, elev: 0 }, o); build(); step(o.ms ?? 700); return render(); }
+window.__m = { S, set, step: (ms) => { step(ms); return render(); }, render, cards, stats: () => M.modelStats(), things: () => things, renderer };
+window.__kt = { render, step: (ms) => { step(ms); return render(); }, state: () => S };
+addEventListener('resize', () => { size(); render(); });
+if (location.hash === '#bare') document.body.classList.add('bare');
+set({});
+if (!location.search.includes('manual')) { let last = 0; const loop = (t) => { step(Math.min(50, t - last || 16)); last = t; render(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script>

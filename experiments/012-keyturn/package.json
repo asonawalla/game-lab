@@ -1,0 +1,12 @@
+{
+  "name": "keyturn",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=5 \"test/*.test.js\"",
+    "release": "node tools/release.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

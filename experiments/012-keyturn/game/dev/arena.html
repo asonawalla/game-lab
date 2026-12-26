@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>arena sandbox</title>
+<link rel="stylesheet" href="../css/base.css">
+<style>.bar{position:absolute;left:0;right:0;background:rgba(159,191,174,.92);pointer-events:none}#pick{position:absolute;color:#fff;font-size:12px;left:6px;top:6px;text-shadow:0 1px 2px #000;pointer-events:none}</style></head>
+<body><div id="app"><canvas id="stage"></canvas><div class="bar" id="bt"></div><div class="bar" id="bb"></div><div id="pick"></div></div>
+<script>window.__ktExpected = 1;</script>
+<script type="module">
+// ?map=proving &scene=battle|empty|types|air|over &q=high &live=1 &hud=0 &sel=1
+import { Sim } from '../src/sim/sim.js';
+import { MAPS } from '../src/sim/maps.js';
+import { UNITS, TICK, COMBAT_UNITS } from '../src/sim/data.js';
+import { X, Z, cellAt, dist, mirror } from '../src/sim/hex.js';
+import { GameView } from '../src/view/view.js';
+const Q = new URLSearchParams(location.search), get = (k, d) => Q.get(k) ?? d;
+const canvas = document.getElementById('stage'), hud = get('hud', '1') === '1';
+const view = new GameView(canvas, { quality: get('q', 'high') });
+const ui = { selection: new Set(), preview: null, ability: null, deploy: null, hint: null };
+let sim, brawl = false, acc = 0;
+// Two simple opponents that keep both armies busy: deploy whatever is possible, send it to keys, cast now and then.
+function fight() {
+  if (!brawl || sim.s.tick % 14 || sim.s.over) return;
+  for (const side of [0, 1]) {
+    const pick = (l) => l[Math.floor(Math.random() * l.length)], sd = sim.s.sides[side], any = [...sim.map.keys, ...sim.map.crates, sim.map.bases[1 - side]];
+    if (Math.random() < 0.15) sim.issue(side, { t: 'deploy', unit: 'harvester' });
+    sim.issue(side, { t: 'queue', unit: pick(sd.deck), to: pick(any) });
+    const idle = sim.army(side).filter((u) => u.order.k === 'idle' && Math.random() < 0.3);
+    for (const u of idle) sim.issue(side, Math.random() < 0.2 ? { t: 'attack', ids: [u.id], target: 'base' } : { t: 'move', ids: [u.id], cell: pick(any) });
+    const foes = sim.army(1 - side); if (foes.length > 3 && Math.random() < 0.1) sim.issue(side, { t: 'ability', cell: pick(foes).cell });
+  }
+}
+const rich = { mods: { credits: 280, income: 6 } };
+function layout(snap) {
+  const w = innerWidth, h = innerHeight, wide = w > h, top = wide ? 56 : 52, bottom = wide ? 104 : 128;
+  document.getElementById('bt').style.cssText = `top:0;height:${hud ? top - 8 : 0}px`; document.getElementById('bb').style.cssText = `bottom:0;height:${hud ? bottom - 8 : 0}px`;
+  view.setViewport({ w, h, dpr: devicePixelRatio, insets: { top, right: 0, bottom, left: 0 }, snap });
+}
+const put = (side, type, c, r, rank = 0) => { let cell = cellAt(c, r); if (side) cell = mirror(cell); if (!sim.free(cell, UNITS[type].layer === 'air' ? 1 : 0)) return null; return sim._spawn(side, type, cell, rank); };
+const near = (cell) => [...X.keys()].sort((a, b) => dist(a, cell) - dist(b, cell)).find((c) => sim.free(c));
+function setup(map, scene) {
+  sim = new Sim({ map, seed: 5, sides: [{ deck: ['rifle', 'rocket', 'dingo', 'bastion', 'wasp', 'kestrel'], commander: get('cmd', 'voss'), ...rich }, { deck: ['rifle', 'rocket', 'hailstorm', 'bastion', 'wasp', 'swift'], commander: 'okoro', ...rich }] });
+  brawl = scene === 'ai';
+  ui.selection.clear(); ui.preview = ui.ability = ui.deploy = ui.hint = null;
+  if (scene === 'empty' || scene === 'ai') return view.load(sim);
+  for (const s of sim.s.sides) for (const k in s.structures) s.structures[k] = 1;
+  if (scene === 'types') { COMBAT_UNITS.forEach((t, i) => { put(0, t, 1 + (i % 4), 2 + Math.floor(i / 4)); put(1, t, 1 + (i % 4), 2 + Math.floor(i / 4)); }); return view.load(sim); }
+  put(0, 'harvester', 1, 1); put(0, 'harvester', 1, 7); put(1, 'harvester', 1, 1); put(1, 'harvester', 1, 7);
+  const A = [['bastion', 3, 3, 1], ['bastion', 3, 5, 0], ['rifle', 2, 4, 0], ['rifle', 3, 6, 2], ['rocket', 2, 6, 0], ['dingo', 3, 2, 0], ['kestrel', 2, 3, 0], ['wasp', 3, 4, 0], ['aegis', 2, 5, 0], ['longbow', 1, 5, 0], ['marksman', 1, 3, 0]];
+  const B = [['colossus', 3, 4, 0], ['rifle', 3, 3, 1], ['rocket', 2, 4, 0], ['hailstorm', 2, 3, 0], ['scorcher', 3, 6, 0], ['swift', 2, 5, 0], ['bastion', 3, 5, 0], ['runner', 3, 2, 0], ['wasp', 2, 6, 0], ['tender', 2, 2, 0]];
+  for (const [t, c, r, k] of A) put(0, t, c, r, k);
+  for (const [t, c, r, k] of B) put(1, t, c, r, k);
+  view.load(sim);
+  if (scene === 'battle') {
+    const ks = sim.map.keys, own = sim.army(0), foe = sim.army(1);
+    own.forEach((u, i) => sim.issue(0, { t: 'move', ids: [u.id], cell: ks[i % ks.length] }));
+    foe.forEach((u, i) => sim.issue(1, { t: 'move', ids: [u.id], cell: ks[(i + 1) % ks.length] }));
+  }
+  if (get('sel')) for (const u of sim.army(0).slice(0, +get('sel'))) ui.selection.add(u.id);
+}
+const draw = (dt) => { const events = sim.events; sim.events = []; for (const id of ui.selection) if (!sim.unit(id)) ui.selection.delete(id); view.frame(sim, dt, { events, alpha: Math.min(1, acc / TICK), ui }); };
+function advance(ms) { let left = ms / 1000; while (left > 1e-6) { const d = Math.min(left, 1 / 30); left -= d; acc += d; while (acc >= TICK - 1e-9) { fight(); sim.step(); acc -= TICK; } if (left > 1e-6) { view.mute = true; draw(d); view.mute = false; } else draw(d); } }
+layout(true); setup(get('map', 'proving'), get('scene', 'battle'));
+await document.fonts.ready;
+addEventListener('resize', () => { layout(false); });
+canvas.addEventListener('pointerdown', (e) => { const p = view.pick(e.clientX, e.clientY); document.getElementById('pick').textContent = JSON.stringify(p); window.__kt.last = p; });
+window.__kt = {
+  step(ms) { advance(ms); return this.state(); }, render: () => draw(0),
+  state: () => ({ t: +sim.time.toFixed(1), units: sim.s.units.length, ...view.stats(), hexPx: +(view.rig.unit * 2).toFixed(1), elev: +((view.rig.elev * 180) / Math.PI).toFixed(1), last: window.__kt.last, over: sim.s.over }),
+  cellXY: (c) => view.project(c), view, ui, get sim() { return sim; }, setup, maps: MAPS.map((m) => m.id), UNITS, cellAt,
+};
+advance(+get('t', 100));
+if (get('live')) { let last = performance.now(); const loop = (n) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; acc += dt; while (acc >= TICK) { fight(); sim.step(); acc -= TICK; } draw(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+</script></body></html>

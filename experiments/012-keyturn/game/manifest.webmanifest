@@ -1,0 +1,2 @@
+{ "name": "Keyturn", "short_name": "Keyturn", "description": "A single-player tactics game for folding phones.", "start_url": "./index.html", "scope": "./", "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any", "background_color": "#17231e", "theme_color": "#17231e",
+  "icons": [ { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" }, { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" } ] }

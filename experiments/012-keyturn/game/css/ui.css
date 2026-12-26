@@ -1,0 +1,74 @@
+/* Pieces every menu shares. docs/UI.md says why they look like this: flat, no borders, and a filled shape is something you can press. */
+#menus { --pl: max(16px, var(--sal), calc((100vw - 1180px) / 2)); --pr: max(16px, var(--sar), calc((100vw - 1180px) / 2)); --pt: max(12px, var(--sat)); --pb: max(16px, var(--sab)); --in: 8px; --between: 28px;
+  position: absolute; inset: 0; z-index: 10; pointer-events: none; font-size: 17px; line-height: 1.35; }
+#menus h1, #menus h2, #menus h3, #menus p, #menus ul, #menus dl, #menus dd { margin: 0; padding: 0; } #menus ul { list-style: none; }
+#menus h1 { font: 700 34px/1.18 var(--display); text-wrap: balance; } #menus[data-mode=compact] h1 { font-size: 30px; }
+#menus h2 { font: 700 20px/1.2 var(--font); }
+#menus :is(p, li), #hud .tip p { text-wrap: pretty; } /* no word alone on the last line */
+#menus .dim { color: var(--dim); }
+#menus .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#menus .m-ico { display: inline-flex; flex: none; width: 24px; height: 24px; } #menus .m-ico svg { display: block; width: 100%; height: 100%; }
+#menus.short, #menus[data-mode=compact] { --between: 18px; }
+
+/* ---------- a screen and its two pages ---------- */
+#menus .scr { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 16px; padding: var(--pt) var(--pr) var(--pb) var(--pl); background: var(--ground); overflow: hidden; pointer-events: auto; outline: 0; }
+#menus .pages { flex: 1; min-height: 0; display: grid; gap: 32px; }
+#menus[data-mode=wide] .pages { grid-template-columns: calc(var(--half) - var(--pl) - 16px) minmax(0, 1fr); } /* the fold runs through the gap */
+#menus .page { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--between); }
+#menus .scroll { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; } #menus .scroll::-webkit-scrollbar { display: none; }
+#menus .scroll :focus-visible { outline-offset: -3px; } /* or the page's edge cuts the ring off */
+#menus .group { display: grid; gap: var(--in); }
+#menus .end { margin-top: auto; }
+
+/* ---------- finding your way ---------- */
+#menus .bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; }
+/* Tabs, and .seg to choose one of a few: words in one track, the current one held. */
+#menus :is(.tabs, .seg) { flex: none; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--raised); }
+#menus :is(.tab, .seg button) { flex: 1 1 0; min-width: max-content; min-height: 44px; border-radius: 8px; font: 600 19px/1 var(--font); color: var(--dim); white-space: nowrap; }
+#menus :is(.tab[aria-current], .tab:active, .seg button[aria-checked=true]) { background: var(--held); color: var(--cream); }
+#menus:not([data-mode=compact]) .tabs-foot, #menus[data-mode=compact] .tabs-top { display: none; }
+#menus .tab { padding: 0 3px; } #menus .bar .tab { padding: 0 18px; } #menus .tab span { position: relative; }
+#menus .fresh { position: absolute; padding: 2px 7px; border-radius: 6px; background: var(--cream); color: var(--ink); font: 600 15px/1.2 var(--font); } /* outside the flow, so nothing moves when it goes */
+#menus .tabs-top .fresh { left: calc(100% + 4px); top: 0; } #menus .tabs-foot .fresh { right: -14px; bottom: calc(100% + 4px); }
+
+/* ---------- things to press ---------- */
+#menus .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; min-width: 52px; padding: 0 20px; border-radius: 10px; background: var(--raised); color: var(--cream); font: 600 19px/1.1 var(--font); text-align: center; text-wrap: balance; }
+#menus .btn:active { background: var(--held); }
+#menus .btn.primary { background: var(--cream); color: var(--ink); } #menus .btn.primary:active { background: #cfc8b2; }
+#menus .btn.danger { background: var(--danger); } #menus .btn.danger:active { background: #96210f; }
+#menus .btn.icon { padding: 0; flex: none; width: 52px; }
+#menus .btn:disabled { opacity: .45; } @media (max-width: 340px) { #menus .btn { padding: 0 8px; } }
+#menus .acts { flex: none; display: flex; gap: 8px; } #menus .acts .btn { flex: 1; } #menus .acts .btn.icon { flex: none; }
+#menus .row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 8px 14px; border-radius: 10px; background: var(--raised); text-align: left; font: 600 19px/1.2 var(--font); }
+#menus .row:active { background: var(--held); } #menus .row > .go { margin-left: auto; width: 18px; height: 18px; color: var(--dim); }
+
+/* ---------- the tip ---------- */
+#menus .more { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px 0; color: var(--dim); } #menus .more .m-ico { width: 24px; height: 24px; }
+:is(#menus, #hud) .tip { position: absolute; z-index: 4; display: grid; gap: 14px; width: min(340px, 100% - 32px); padding: 16px 18px; border-radius: 12px; background: var(--cream); color: var(--ink); font-size: 17px; line-height: 1.35; pointer-events: none; animation: tip-in .12s ease-out; }
+#menus .tip { pointer-events: auto; box-shadow: 0 0 0 4px var(--ground); } /* stays apart from a cream button under it */ #menus .tip::before { content: ""; position: fixed; inset: 0; z-index: -1; } /* catches every press, so that nothing under or beside it is pressed */
+#menus .tip:has(.units) { width: min(413px, 100% - 32px); } /* six names in a row */ #menus[data-mode=compact] .tip:has(.units) { width: calc(100% - 32px); } #menus.small .tip { width: 300px; } /* or it would not fit on the other page */
+#menus.short .tip { gap: 10px; padding: 12px 14px; }
+:is(#menus, #hud) .tip b { font-weight: 700; } #menus .tip ul:not(.units) li + li { margin-top: 4px; }
+#menus .tip .units { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px 4px; } #menus .tip .units li { width: auto; } #menus .tip .units .m-face { max-width: 44px; }
+@media (max-width: 435px) { #menus .tip .units { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2px; } #menus .tip .units li { display: flex; align-items: center; gap: 2px; } #menus .tip .units .m-face { flex: none; width: min(34px, 9.3vw); } } /* names beside the pictures, or six would need a second row */
+@keyframes tip-in { from { opacity: 0; } }
+
+/* ---------- faces, units, medals ---------- */
+#menus .rival { width: 100%; height: 100%; }
+#menus .rival-row { display: grid; grid-template-columns: 60px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; width: 100%; text-align: left; } #menus .rival-row > .m-ico { width: 60px; height: 60px; margin: 0 -4px; } /* a hexagon is narrower than its square */
+#menus .rival-row .units { flex-wrap: nowrap; margin-top: 2px; } #menus .rival-row .units li { flex: 0 1 46px; width: auto; min-width: 0; }
+#menus .m-face { display: block; } #menus .m-face canvas, #menus .m-face .m-ico { display: block; width: 100%; height: 100%; } #menus .m-face .m-ico { padding: 14%; color: var(--ours-hi); } #menus .m-face.foe .m-ico { color: var(--theirs-hi); }
+#menus .units { display: flex; flex-wrap: wrap; gap: 4px; } #menus .units li { flex: none; width: 54px; display: grid; justify-items: center; font: 500 15px/1.2 var(--font); text-align: center; } #menus .units .m-face { width: 100%; aspect-ratio: 1; max-width: 60px; }
+#menus .medal { display: block; flex: none; width: 32px; height: 32px; } #menus .medal svg { display: block; width: 100%; height: 100%; }
+#menus .goals { display: grid; gap: 8px; } #menus .goals li { display: flex; align-items: center; gap: 12px; }
+
+/* ---------- a question ---------- */
+#menus .ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; background: rgb(12 20 17 / .7); }
+#menus .ask-box { display: grid; gap: 8px; width: min(400px, 100%); padding: 22px; border-radius: 14px; background: var(--ground); } #menus .ask-box .acts { margin-top: 14px; } #menus .ask-box .btn { padding: 0 8px; }
+@media (max-width: 340px) { #menus .ask { padding: 16px; } #menus .ask-box { padding: 18px 14px; } }
+
+/* ---------- changing screens ---------- */
+#menus .enter-in, #menus .enter-fwd, #menus .enter-back { animation: scr-in .16s ease-out; }
+#menus [class*=leave-] { z-index: 1; pointer-events: none; animation: scr-out .16s ease-in both; }
+@keyframes scr-in { from { opacity: 0; } } @keyframes scr-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #menus *, #menus *::before, #menus *::after { animation: none !important; transition: none !important; } }

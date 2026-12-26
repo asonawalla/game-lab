@@ -1,0 +1,45 @@
+/* ---------- Loadout: tiles to pick from, your six, and the one that is picked ---------- */
+#menus .loadout .pool { gap: 24px; } #menus .pool > .group { flex: 1 0 auto; grid-template-rows: auto minmax(0, 1fr); }
+#menus .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(60px, (100% - 40px) / 6), 1fr)); gap: 8px; } #menus .six { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+#menus .tile, #menus .slot { position: relative; min-width: 0; border-radius: 10px; background: var(--raised); }
+#menus .tile { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 82px; padding: 17px 0 4px; scroll-margin: 32px 0 8px; font: 600 15px/1.2 var(--font); } /* scrolled to with its heading */
+#menus .slot { aspect-ratio: 1; padding: 7%; }
+#menus .tile > :first-child { width: 100%; height: 0; min-height: 100%; } #menus .loadout canvas { object-fit: contain; }
+#menus .loadout .cost { color: var(--gold); font-weight: 600; } #menus .tile .cost { position: absolute; left: 6px; top: 4px; line-height: 1; }
+#menus .tile .mark { position: absolute; right: 5px; top: 3px; width: 16px; height: 16px; } #menus .tile:not(.used, .locked) .mark { visibility: hidden; }
+#menus .tile .fresh { right: 0; top: -8px; }
+#menus .tile.locked:not(.sel) { color: var(--dim); } #menus .tile.locked > :first-child, #menus .tile.out > * { opacity: .4; }
+#menus :is(.tile, .slot):is(.sel, :active) { background: var(--held); } #menus .tile:is(.sel, :active) .cost { color: var(--cream); }
+#menus .note { font-weight: 600; line-height: 24px; white-space: nowrap; } #menus .note:empty { display: none; }
+#menus .sheet { --pic: 160px; display: grid; align-content: start; gap: 24px; }
+/* The text starts at the top and keeps room for its longest sentence, so nothing moves from one unit to the next. */
+#menus .who { display: grid; grid-template-columns: var(--pic) minmax(0, 1fr); gap: 16px; min-height: var(--pic); } #menus .who > :first-child { width: 100%; height: auto; aspect-ratio: 1; }
+#menus .who > div { padding-top: 16px; } #menus .who .name { display: flex; align-items: center; gap: 12px; } #menus .who .name + * { margin: 2px 0 8px; font: 600 17px/24px var(--font); } #menus .does { min-height: 2.7em; }
+#menus .who .more { display: none; }
+#menus .facts { display: grid; grid-template-columns: 3fr 5fr 3.200fr 6.800fr; gap: 8px; } #menus .facts.few { grid-template-columns: repeat(2, max-content); gap: 32px; } #menus .facts dt { color: var(--dim); font-size: 15px; } #menus .facts dd { font-weight: 600; white-space: nowrap; }
+#menus .clash { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 8px 0; text-align: left; }
+#menus .clash .units { --face: 44px; display: grid; grid-template-columns: repeat(var(--most), minmax(0, var(--face))); align-items: center; height: var(--face); } #menus .clash .units li { width: auto; } #menus .clash .more { grid-area: 1 / 3 / span 2; }
+#menus:not([data-mode=wide]) .loadout .pages { grid-template-rows: auto minmax(0, 1fr); gap: var(--between); } #menus:not([data-mode=wide]) .squad { order: -1; }
+#menus[data-mode=tall] .tile { min-height: 92px; } #menus[data-mode=tall] .sheet { --pic: 140px; min-height: 328px; } /* as tall as it gets, so the tiles under it stay put */
+#menus[data-mode=compact] .sheet { --pic: 96px; gap: 12px; min-height: 267px; } #menus[data-mode=compact] .who > div { padding-top: 8px; } #menus[data-mode=compact] .who:has(+ .few) .does { min-height: 4.050em; } #menus[data-mode=compact] .clash { gap: 4px 0; } #menus[data-mode=compact] .clash .units { --face: 36px; }
+#menus.short[data-mode=compact] .sheet { --pic: 72px; min-height: 194px; } #menus.short[data-mode=compact] .who > div { padding-top: 0; } #menus.short[data-mode=compact] .clash { display: none; } #menus.short[data-mode=compact] .who .more { display: grid; }
+#menus.short[data-mode=wide] .loadout .pool { gap: 12px; } #menus.short[data-mode=wide] .tile { min-height: 70px; padding-top: 13px; } #menus.short[data-mode=wide] .tile > :first-child { padding-left: 10px; } #menus.short[data-mode=wide] .sheet { --pic: 120px; gap: 16px; } #menus.short[data-mode=wide] .who > div { padding-top: 0; } #menus.short[data-mode=wide] .does { min-height: 4.050em; }
+#menus.small .squad { gap: 12px; overflow: hidden auto; scrollbar-width: none; } #menus.small .loadout .sheet { --pic: 80px; gap: 10px; } #menus.small .clash { gap: 4px 0; } #menus.small .clash .units { --face: 36px; } #menus.small .facts dd { font-size: 15px; }
+@media (max-width: 340px) { #menus :is(.facts dd, .note, .does) { font-size: 15px; } #menus.short[data-mode=compact] .sheet { min-height: 183px; } }
+/* ---------- the ladder ---------- */
+#menus .rating h1 { font: 700 136px/.76 var(--font); letter-spacing: -.02em; margin-left: -1px; padding: 0 0 20px; } /* not in the stencil face: the foot of its 4 reads as a decimal point */ #menus[data-mode=wide] .rating h1 { margin-top: -.075em; }
+#menus .plot { position: relative; flex: 1; min-height: 0; } #menus .plot svg { position: absolute; inset: 0; }
+#menus .plot .grid { stroke: var(--held); } #menus .plot .line { fill: none; stroke: var(--ours-hi); stroke-width: 2.5; } #menus .plot rect { fill: var(--ours-hi); } #menus .plot text { fill: var(--dim); font: 500 15px var(--font); }
+#menus .plot .tier { fill: var(--cream); font-weight: 600; stroke: var(--ground); stroke-width: 16; paint-order: stroke; } /* its line makes way for the name */
+#menus .facing { --pic: 160px; display: grid; grid-template-rows: var(--pic) auto; gap: 16px; }
+#menus .facing button { grid-area: 1 / 1; display: grid; grid-template: var(--pic) / calc(var(--pic) * .875) minmax(0, 1fr) auto; align-items: center; gap: 16px; text-align: left; } #menus .facing .rival { width: var(--pic); height: var(--pic); margin: 0 calc(var(--pic) * -.0625); } /* a hexagon is narrower than its square */
+#menus:not([data-mode=wide]) .facing button { grid-row: 1 / 3; align-content: start; } /* its tip then opens above it, clear of the button to start */
+#menus .facing .units { grid-area: 2 / 1; pointer-events: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } #menus .facing .units li { width: auto; min-width: 0; } #menus .facing .units .m-face { max-width: none; }
+#menus .where { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+#menus .ground { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; } #menus .ground .more { margin-left: auto; }
+#menus .field { flex: 1; min-height: 0; container-type: size; } #menus .field svg { display: none; height: 100%; max-width: 100%; } @container (min-height: 120px) { #menus .field svg { display: block; } }
+#menus:not([data-mode=wide]) .field { display: none; } #menus .ladder .tip:not(:has(svg, canvas)) { width: 190px; } /* what the map's picture does not say, beside the picture */
+#menus:not([data-mode=wide]) .rating { display: flex; align-items: center; gap: 20px; } #menus:not([data-mode=wide]) .rating h1 { font-size: 88px; padding: 4px 0; }
+#menus:not([data-mode=wide]) .ladder .pages { grid-template-rows: minmax(0, 1fr) auto; gap: var(--between); }
+#menus[data-mode=compact] .rating h1 { font-size: 72px; } #menus[data-mode=compact] .facing { --pic: 96px; gap: 8px; }
+#menus.short[data-mode=wide] .rating h1 { font-size: 96px; } #menus.short[data-mode=wide] .facing { --pic: 112px; gap: 8px; }

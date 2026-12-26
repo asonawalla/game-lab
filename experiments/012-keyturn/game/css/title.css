@@ -1,0 +1,8 @@
+/* ---------- the title: a picture over the whole screen, and one row of buttons on its plain ground ---------- */
+#menus .t-picture, #menus .t-picture svg { position: absolute; inset: 0; display: block; }
+#menus .title h1 { position: absolute; line-height: .8; padding-bottom: .2em; white-space: nowrap; }
+#menus .t-foot { position: relative; display: grid; gap: 12px; margin-top: auto; }
+#menus .t-acts { display: flex; flex-wrap: wrap; gap: 8px; } #menus .t-acts .btn:not(.icon) { flex: 1 1 0; }
+#menus[data-mode=wide] .t-acts .primary { flex: none; width: calc(50% - 16px); margin-left: 24px; } #menus[data-mode=wide] .t-acts .icon + .primary { margin-left: auto; } /* one page wide, right of the fold */
+#menus[data-mode=compact] .t-acts .btn:not(.icon) { padding: 0 5px; }
+#menus[data-mode=compact] .saved .t-acts .primary { flex-basis: 100%; } /* no room beside the others */

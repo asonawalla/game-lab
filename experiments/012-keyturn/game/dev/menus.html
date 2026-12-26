@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Menus sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/ui.css"><link rel="stylesheet" href="../css/title.css"><link rel="stylesheet" href="../css/campaign.css"><link rel="stylesheet" href="../css/loadout.css"><link rel="stylesheet" href="../css/system.css">
+<style>
+  /* Stand-in battlefield, so translucent screens can be judged. */
+  #stage { background: #c79a5a; }
+</style>
+</head>
+<body>
+<div id="app"><canvas id="stage"></canvas><div id="hud"></div><div id="menus"></div></div>
+<script type="module">
+// ?p=new|mid|complete  &s=<screen>  &saved=1  &portraits=1  &case=win|again|loss|last|ladder-win|ladder-loss  &losses=2
+import { Menus } from '../src/ui/menus.js';
+import { newProfile, repair } from '../src/meta/save.js';
+import { OPS, RIVALS } from '../src/meta/campaign.js';
+import { nextOpponent } from '../src/meta/ladder.js';
+import { COMBAT_UNITS, COMMANDERS } from '../src/sim/data.js';
+const q = new URLSearchParams(location.search);
+
+function profile(kind) {
+  const p = newProfile(); p.ladder.seed = 12345;
+  if (kind === 'new') return p;
+  const n = kind === 'complete' ? 12 : 5;
+  OPS.slice(0, n).forEach((o, i) => {
+    p.ops[o.id] = { medals: kind === 'complete' ? [1, 1, i % 4 === 3 ? 0 : 1] : [1, i % 2 ? 0 : 1, i === 0 ? 1 : 0], best: 150 + i * 11, tries: 1 + (i % 3) };
+    if (o.reward.unit) p.units.push(o.reward.unit); if (o.reward.commander) p.commanders.push(o.reward.commander);
+  });
+  if (kind === 'mid') p.ops.op6 = { medals: [0, 0, 0], best: 0, tries: 2 };
+  let r = 1000; const L = p.ladder, rivals = Object.keys(RIVALS).slice(1);
+  for (let i = 0; i < (kind === 'complete' ? 20 : 9); i++) { const won = (i * 7 + 3) % 5 !== 0 && i !== 4; r += won ? 27 + (i % 3) * 4 : -19; L.history.push({ r, won, rival: rivals[(i * 5) % rivals.length], t: 170 + i * 6 }); won ? L.wins++ : L.losses++; L.streak = won ? L.streak + 1 : 0; L.games++; L.best = Math.max(L.best, r); }
+  L.rating = r; L.last = L.history.at(-1).rival;
+  p.deck = ['rifle', 'rocket', 'bastion', 'hailstorm', 'dingo', 'kestrel'];
+  return repair(p);
+}
+const log = (window.calls = []);
+const note = (n) => (...a) => { log.push(n + ':' + a.map((x) => x?.id || x?.rival?.id || (typeof x === 'object' ? '{}' : x)).join(',')); };
+const app = window.app = {
+  profile: profile(q.get('p') || 'mid'), portraits: new Map(),
+  save: note('save'), startOp: note('startOp'), startLadder: note('startLadder'), resumeMatch: note('resumeMatch'), quitMatch: note('quitMatch'), restartMatch: note('restartMatch'), concede: note('concede'),
+  hasSavedMatch: q.has('saved'), savedInfo: { mode: 'campaign', opId: 'op6', diff: 'veteran', rivalId: 'grau', title: 'The Immovable' },
+  audio: { ui: note('ui') }, applySettings: note('applySettings'),
+  resetProgress() { Object.assign(this.profile, newProfile()); log.push('reset'); },
+};
+const res = (o) => ({ won: true, reason: 'missile', time: 187, baseHp: 1420, baseMax: 2000, enemyHp: 0, missiles: 2, enemyMissiles: 0, keysTurned: 9, deployed: 14, lost: 6, killed: 13, harvestersLost: 0, ...o });
+const cases = {
+  win: () => ({ info: { mode: 'campaign', opId: 'op6', diff: 'veteran', rivalId: 'grau', title: OPS[5].title }, op: OPS[5], diff: 'veteran', nextOp: OPS[6], rival: RIVALS.grau, result: res(), gained: [0, 1], unlocked: [{ unit: 'aegis' }, { commander: 'rook' }] }),
+  again: () => ({ info: { mode: 'campaign', opId: 'op2', diff: 'elite', rivalId: 'brandt', title: OPS[1].title }, op: OPS[1], diff: 'elite', nextOp: OPS[2], rival: RIVALS.brandt, result: res({ enemyMissiles: 1, baseHp: 700, reason: 'units', missiles: 1 }), gained: [2], unlocked: [] }),
+  loss: () => ({ info: { mode: 'campaign', opId: 'op5', diff: 'veteran', rivalId: 'sato', title: OPS[4].title }, op: OPS[4], diff: 'veteran', nextOp: OPS[5], rival: RIVALS.sato, result: res({ won: false, baseHp: 0, enemyHp: 1650, missiles: 0, enemyMissiles: 2, lost: 14, killed: 6, harvestersLost: 2, keysTurned: 4, time: 171 }), gained: [], unlocked: [] }),
+  last: () => ({ ...cases.win(), info: { mode: 'campaign', opId: 'op12', diff: 'veteran', rivalId: 'null', title: OPS[11].title }, op: OPS[11], rival: RIVALS.null, nextOp: null, unlocked: [{ commander: 'sable' }] }),
+  'ladder-win': () => ({ info: { mode: 'ladder', rivalId: 'kozlov', title: 'Ladder match', opp: { rating: 1190, rivalId: 'kozlov', mapId: 'flats' } }, rival: RIVALS.kozlov, result: res(), gained: [], unlocked: [], ladder: { before: 1238, after: 1262, delta: 24, promoted: true } }),
+  'ladder-loss': () => ({ info: { mode: 'ladder', rivalId: 'quill', title: 'Ladder match', opp: { rating: 1190, rivalId: 'quill', mapId: 'flats' } }, rival: RIVALS.quill, result: res({ won: false, reason: 'missile', missiles: 1, enemyMissiles: 2, baseHp: 0, enemyHp: 800, harvestersLost: 3 }), gained: [], unlocked: [], ladder: { before: 1238, after: 1219, delta: -19, promoted: false } }),
+};
+const match = {
+  info: { mode: q.has('ladder') ? 'ladder' : 'campaign', opId: q.has('ladder') ? undefined : 'op6', diff: 'veteran', rivalId: 'grau', title: 'The Immovable', opp: { rating: 1190 } }, paused: true,
+  me: { baseHp: 1000, baseMax: 2000, stats: { missiles: 1, enemyMissiles: 1, lost: 4, keysTurned: 6 } }, foe: { baseHp: 1000, baseMax: 2000, stats: { missiles: 1 } },
+  sim: { time: 134, s: { silo: { phase: 'count', t: 23 }, keys: [{ owner: 0 }, { owner: 0 }, { owner: 1 }] }, keyCount: (s) => (s ? 1 : 2), map: { id: 'quarry', name: 'Cold Quarry' } }, resume: note('match.resume'),
+};
+// A match just won has already been written down.
+const over = cases[q.get('case') || 'win']();
+if (q.get('s') === 'results' && over.op) { const rec = (app.profile.ops[over.op.id] ||= { medals: [0, 0, 0], best: 0, tries: 0 }); if (over.result.won) rec.medals[0] = 1; for (const i of over.gained) rec.medals[i] = 1; for (const u of over.unlocked) app.profile[u.unit ? 'units' : 'commanders'].push(u.unit || u.commander); if (q.has('losses')) Object.assign(rec, { losses: +q.get('losses'), medals: [0, 0, 0] }); }
+const op = OPS.find((o) => o.id === (q.get('op') || 'op6'));
+const data = { settings: { hub: q.has('hub') }, campaign: q.has('op') ? { op } : {}, results: over, pause: { match }, loadout: { next: q.has('next') ? { op } : null } };
+const menus = window.menus = new Menus(document.getElementById('menus'), app);
+window.screen_ = (s, d) => menus.show(s, d || data[s]);
+await Promise.all(['500 17px Barlow', '600 19px Barlow', '700 20px Barlow', '700 34px Stencil'].map((f) => document.fonts.load(f)));
+menus.show(q.get('s') || 'title', data[q.get('s')]);
+if (q.has('portraits')) import('../src/view/portraits.js').then((m) => m.renderPortraits(null, 0, devicePixelRatio > 1.5 ? 320 : 160)).then((m) => { for (const [k, v] of m) app.portraits.set(k, v); menus.portraitsReady(); window.portraitsDone = true; });
+</script>
+</body>
+</html>

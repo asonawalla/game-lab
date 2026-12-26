@@ -1,0 +1,10 @@
+/* The rival, for a moment before the clock starts. */
+.versus { position: absolute; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: rgb(12 20 17 / .7); animation: versus-in .25s ease-out both; }
+.versus.off { opacity: 0; transition: opacity .25s; pointer-events: none; }
+.versus svg { width: 160px; height: 160px; }
+.versus h1 { margin: 0; font: 700 34px/1.18 var(--display); } @media (max-width: 559px) { .versus h1 { font-size: 30px; } }
+@keyframes versus-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .versus { animation: none; transition: none; } }
+/* The graphics are gone: covers the board and every menu. */
+#menus .blind { z-index: 30; background: var(--ground); pointer-events: auto; } #menus .blind .ask-box { background: none; }
+#haptic { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }

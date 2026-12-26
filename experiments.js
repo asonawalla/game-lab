@@ -563,6 +563,65 @@ window.GAME_LAB = {
         "If the shuttle stops far out in the desert beside the runway at Edwards, the words on the landing screen can be hard to read."
       ],
       "dir": "experiments/011-wheels-stop"
+    },
+    {
+      "id": "012-keyturn",
+      "title": "Keyturn",
+      "tagline": "A tactics game for a folding phone: hold more keys than the enemy when the clock hits zero, and the missile is yours.",
+      "date": "2026-12-25",
+      "model": {
+        "name": "Claude Opus 5.6",
+        "id": "claude-opus-5-6"
+      },
+      "reasoning_effort": "xhigh",
+      "harness": "Claude Code, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I want you to build me a game optimized for my iPhone Duo.  It should be inspired by command and conquer rivals but be single player (since not many people play multiplayer anymore and I still want to play something like it but it should be challenging).  Make sure that once it’s implemented you swarm a bunch of playtesters and then try to break it before you show it to me so that the first version I see is polished and fun.  Be roughly aware of the resources available on this machine and try not to bog down the host.",
+          "minutes": 826
+        },
+        {
+          "text": "𝗧𝗲𝘅𝘁\n- Delete all text the user can act without. Don't over-explain, especially with sublabels\n- Use words customers understand, with one term per concept on every surface. Don't leak codebase details or tech jargon into the UI.\n- Put helpful but secondary explanations in tooltips, not directly on the page as sublabels or walls of text\n- Show each fact once per page\n-  HTML inputs only need 1 label. Don't add a sublabel except when displaying an error code\n- Write plain, literal copy. No slogans, cute headings, or \"X, not Y\" phrasing.\n- Buttons name the exact action (\"Create X\", not \"Submit\").\n- No eyebrow labels, zero-padded numbering (\"01\", \"02\"), or all caps.\n- Never join words with separator characters (`word · word`, `a | b`). Use a layout that fits the content.\n\n𝗟𝗲𝘀𝘀 𝗨𝗜\n\n- Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user with text or busy UI\n- Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.\n- Use the fewest borders possible, and never nest them.\n- Never use a colored left border as an accent.\n- Use a badge only for an exception the user must notice, never for the default case or plain metadata.\n- Use color only for meaning.\n- No glows, gradients, pulsing dots, or decorative icons.\n- Never use `IconSparkles`. Pick an icon that matches the meaning.\n- Hide a section that doesn't apply. Show an empty state with a CTA only when the user can add the missing data.\n\n𝗟𝗮𝘆𝗼𝘂𝘁\n- Use the proximity principle in all designs: related items sit close together, and larger gaps between groups give the page visual breaks.\n- Put each control next to the thing it changes.\n- Keep the main content above the fold on a 14-inch laptop, and check narrow widths.\n- Give each view one dominant element.\n- Use the shared page container. Inside it, use the available width before wrapping or truncating, and don't add extra max widths to text.\n- Align items exactly, and give sibling controls the same size.\n- No layout shift: reserve space for loading, hover, and selected states, and never change font weight on selection.\n\n𝗕𝗲𝗵𝗮𝘃𝗶𝗼𝗿\n- Make the full row clickable, with a cue that is visible before hover.\n- Show a summary first, and cap long lists with \"Show more\".\n- Use one skeleton that matches the final layout. Never chain skeletons or flash an empty state while loading.\n- Use one filled primary button per view.\n- Never nest modals. Find or propose a different mechanism.\n- Keep tabs and filters in the URL so views are shareable and survive a refresh.\n\n𝗖𝗼𝗻𝘀𝗶𝘀𝘁𝗲𝗻𝗰𝘆\n- Reuse the existing component, and apply each change to all sibling pages.\n- Keep pages simple but not bland, with one strong visual anchor.\n- Show logos instead of words whenever possible for brands, dependencies, and integrations.\n- Use monospace only for literal machine text (code, commands, IDs) and the existing button and badge themes. Dropdown and menu options use the body font.\n- Draw charts with straight lines and square marks. Always show isolated points.",
+          "minutes": 242,
+          "result": "Redesigned every screen to those rules. The briefing joined the map on one page, text was cut to a sentence or two, and gradients, glows, slogans and the rivals' quotes were removed. The rules of the game and its difficulty stayed the same."
+        }
+      ],
+      "play": "game/index.html",
+      "cover": "cover.png",
+      "cover_alt": "A desert board of hexes seen from above, with a blue base on the left and a red one on the right. A blue helicopter fires at red infantry over the key in the middle. The clock says 0:33 and that the enemy launches; unit cards line the bottom.",
+      "controls": [
+        {
+          "input": "Touch",
+          "how": "Drag a unit to where it should go, or tap it and then the place. Tap a card to buy a unit, or drag the card onto the board. Drag a box around several units, or double tap one to select all of its kind."
+        },
+        {
+          "input": "Mouse",
+          "how": "The same, with clicks and drags."
+        },
+        {
+          "input": "Keyboard",
+          "how": "Esc or P pauses."
+        }
+      ],
+      "built": [
+        "Ground units take keys by standing on them. When the clock reaches zero, the side with more keys launches a missile at the other base, and two missiles win. Harvesters bring in the credits that buy infantry, vehicles and aircraft, and every unit beats some kinds and loses to others.",
+        "Twelve missions against twelve rivals with their own habits: one hunts harvesters, one waits for the last seconds, one never leaves its keys. There are three difficulties, a rated ladder, and 16 units and 6 commanders to unlock. The first mission teaches the game while you play it.",
+        "Made for the iPhone Duo, with layouts for the phone folded, unfolded and turned. Folding it during a match pauses the game and rearranges the screen.",
+        "Plain JavaScript with no build step, drawn with three.js. The units, boards, music and sounds are made by code. It works without a connection after the first visit."
+      ],
+      "checked": [
+        "123 automated tests pass, covering the rules, the computer opponent, saving, input and menus.",
+        "Eight AI testers played it, then nine tried to break it. They reported no crashes or lost progress in normal play, and nearly all of what they found was fixed. After the redesign, more AI reviewers compared every screen with the brief.",
+        "Difficulty was measured with simulated players. On Normal, a solid one wins about 55% of missions 6 to 11 and 40% of the last. On Hard, an expert wins roughly 30 to 90%, depending on the mission.",
+        "Every screen was looked at folded and unfolded, in Chrome and in WebKit, Safari's engine."
+      ],
+      "unchecked": [
+        "It was not tried on a real iPhone Duo or in the Safari app. Touch was simulated, and the real frame rate is unknown.",
+        "No human playtest before delivery. The model never heard the sound or felt the vibration.",
+        "Massed Rifle Squads and Rocket Teams parked near the enemy base still win mission 2 about 9 times in 10, even on Hard. On Normal that works through mission 5.",
+        "It does not start when the file is opened straight from disk; it needs a web address, such as this site or a local server."
+      ],
+      "dir": "experiments/012-keyturn"
     }
   ]
 };

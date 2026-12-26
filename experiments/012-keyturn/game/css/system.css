@@ -1,0 +1,34 @@
+/* ---------- over the board: results and paused ---------- */
+#menus .says { gap: 20px; } #menus .over h1 { line-height: 1; }
+/* Unfolded, what a match came to stands on one page and what to press on the other. Paused, both keep to one corner so that the board can be read. */
+#menus .results { background: rgb(23 35 30 / .82); } #menus .results .goals li:not(:has(.got)) { color: var(--dim); } #menus .results h1 { font-size: 88px; } #menus .results .says p { font-size: 20px; } #menus .results .page { justify-content: center; }
+#menus .pause { background: rgb(23 35 30 / .66); } #menus .pause h1 { font-size: 56px; } #menus .pause .pages { gap: 20px 32px; } #menus[data-mode=wide] .pause .page { grid-column: 2; } #menus .pause .says { gap: 12px; justify-content: flex-end; }
+#menus:not([data-mode=wide]) .over .pages, #menus .pause .pages { grid-template-rows: minmax(0, 1fr) auto; }
+#menus .later { visibility: hidden; } #menus .results .row { animation: scr-in .2s ease-out; } #menus .results .later, #menus .still .row { animation: none; }
+#menus .stamp { animation: stamp .24s ease-out; } #menus .still .stamp { animation: none; }
+@keyframes stamp { from { transform: scale(1.7); opacity: 0; } }
+#menus .results .row .m-face, #menus .results .row .m-ico:not(.go) { flex: none; width: 48px; height: 48px; }
+#menus .says .tally { display: flex; align-items: baseline; gap: 12px; } #menus .tally b { font-size: 44px; line-height: 1; font-variant-numeric: tabular-nums; }
+#menus .choices { grid-template-columns: 1fr 1fr; } #menus .either .btn { padding: 0 8px; } #menus .choices .primary { grid-column: 1 / -1; }
+#menus .either { display: grid; } #menus .either > * { grid-area: 1 / 1; align-content: start; } #menus .asked { display: grid; align-content: end; gap: 4px; min-height: 52px; } #menus .asked h2:only-child { margin-bottom: 6px; } #menus .away { visibility: hidden; }
+
+/* ---------- settings ---------- */
+#menus .set { display: grid; grid-template-columns: minmax(0, 1fr) min(240px, 60%); align-items: center; justify-items: start; min-height: 52px; width: 100%; text-align: left; font: 600 19px/1.2 var(--font); }
+#menus .set > .seg { width: 100%; }
+#menus .settings .page { width: min(100%, 440px); } #menus .settings .row { min-height: 52px; flex: none; } #menus:not([data-mode=wide]) .settings .pages { grid-template-rows: auto auto; align-content: start; gap: var(--between); }
+#menus .slider { position: relative; width: 100%; height: 44px; } #menus .slider input { appearance: none; -webkit-appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; touch-action: pan-y; cursor: pointer; }
+#menus .slider::before, #menus .slider::after { content: ""; position: absolute; left: 0; top: 19px; height: 6px; width: 100%; border-radius: 3px; background: var(--raised); } #menus .slider::after { width: calc(14px + var(--v) * (100% - 28px)); background: var(--cream); }
+#menus .slider input { z-index: 1; } #menus .slider input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: var(--cream); }
+#menus .switch { justify-self: end; position: relative; width: 56px; height: 32px; border-radius: 16px; background: var(--raised); } #menus .switch::before { content: ""; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--dim); transition: transform .12s; }
+#menus [aria-checked=true] > .switch { background: var(--held); } #menus [aria-checked=true] > .switch::before { transform: translateX(24px); background: var(--cream); }
+#menus .erase { align-self: start; color: var(--theirs-hi); } #menus .erase:disabled { padding-inline: 0; background: none; color: var(--dim); opacity: 1; }
+#menus .land { position: absolute; left: 0; right: 0; bottom: 0; } #menus .land svg { display: block; }
+
+/* ---------- how to play ---------- */
+#menus .howto .bar h1 { margin-right: auto; }
+/* The picture's size depends on the window alone, so nothing moves from one topic to the next. */
+#menus .how-pic { position: relative; align-self: center; width: min(100%, (100vh - 110px) * 1.52); aspect-ratio: 400 / 262; } #menus .how-pic > svg { display: block; width: 100%; height: 100%; }
+#menus .how-at { position: absolute; translate: -50% -50%; height: auto; aspect-ratio: 1; } #menus .how-pic .gold { color: var(--gold); }
+#menus .how-read { gap: 24px; font-size: 20px; }
+#menus:not([data-mode=compact]) .howto .pages { align-content: center; } #menus[data-mode=tall] .how-read { height: 200px; }
+#menus[data-mode=compact] .howto .pages { grid-template-rows: auto minmax(0, 1fr); gap: 16px; } #menus[data-mode=compact] .how-pic { width: min(100%, (100vh - 360px) * 1.52); } #menus[data-mode=compact] .how-read { gap: 12px; font-size: 17px; }

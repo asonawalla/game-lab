@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>HUD sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/hud.css"><link rel="stylesheet" href="../css/ui.css">
+</head><body><div id="app"><canvas id="stage"></canvas><div id="hud"></div></div>
+<script type="module">
+import { Match } from '../src/match.js';
+import { Hud } from '../src/ui/hud.js';
+import { Input } from '../src/ui/input.js';
+import { UNITS } from '../src/sim/data.js';
+import { CELLS, X, Z, dist } from '../src/sim/hex.js';
+import { RIVALS } from '../src/meta/campaign.js';
+
+const Q = new URLSearchParams(location.search), root = document.getElementById('app'), cv = document.getElementById('stage'), g2 = Q.has('real') ? null : cv.getContext('2d');
+class Stub {
+  setViewport({ w, h, dpr, insets }) {
+    this.w = w; this.h = h; cv.width = w * dpr; cv.height = h * dpr; this.dpr = dpr; this.port = h > w;
+    const W = w - insets.left - insets.right, H = h - insets.top - insets.bottom, bw = this.port ? 18 : 23.5, bh = this.port ? 23.5 : 18, sq = 0.82;
+    this.s = Math.min(W / bw, H / (bh * sq)); this.sq = sq; this.cx = insets.left + W / 2; this.cy = insets.top + H / 2; this.ins = insets;
+  }
+  P(x, z) { return this.port ? { x: this.cx + z * this.s, y: this.cy - x * this.s * this.sq } : { x: this.cx + x * this.s, y: this.cy + z * this.s * this.sq }; }
+  project(c) { return this.P(X[c], Z[c]); }
+  projectUnit(id) { const u = this.sim.unit(id); if (!u) return null; const p = u.to >= 0 ? u.p : 0, t = u.to >= 0 ? u.to : u.from; const q = this.P(X[u.from] + (X[t] - X[u.from]) * p, Z[u.from] + (Z[t] - Z[u.from]) * p); if (UNITS[u.type].layer === 'air') q.y -= this.s * 0.7; return q; }
+  pick(x, y, { prefer } = {}) {
+    let unit = null, bd = 26; for (const u of this.sim.s.units) { const p = this.projectUnit(u.id), d = Math.hypot(p.x - x, p.y - y) + (prefer != null && u.side !== prefer ? 14 : 0); if (d < bd) { bd = d; unit = u.id; } }
+    let cell = -1, cd = this.s * 1.4; for (let i = 0; i < CELLS; i++) { const p = this.project(i), d = Math.hypot(p.x - x, (p.y - y) / this.sq); if (d < cd) { cd = d; cell = i; } }
+    if (unit) cell = this.sim.unit(unit).cell; return { cell, unit };
+  }
+  finale() {}
+  frame(sim, dt, { ui }) {
+    const g = g2, s = this.s; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.fillStyle = '#d9c79a'; g.fillRect(0, 0, this.w, this.h);
+    const hex = (c, k, f, st) => { const p = this.project(c); g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + (this.port ? 0 : Math.PI / 6); g.lineTo(p.x + Math.cos(a) * s * 1.13 * k, p.y + Math.sin(a) * s * 1.13 * k * this.sq); } g.closePath(); if (f) { g.fillStyle = f; g.fill(); } if (st) { g.strokeStyle = st; g.lineWidth = 3; g.stroke(); } };
+    const T = { '#': '#8d6f52', '~': '#63b5d8', '+': '#9ec27a', S: '#39443f', B: '#8a9a92' };
+    for (let i = 0; i < CELLS; i++) hex(i, 0.95, T[sim.map.terrain[i]] || '#ecdcb2');
+    for (const k of sim.s.keys) hex(k.cell, 0.7, ['#1f7bff', '#ff4a2b'][k.owner] || '#e0ae3a');
+    if (sim.s.crate.cell >= 0) hex(sim.s.crate.cell, 0.4, '#a0662a');
+    if (ui.hint) for (const c of ui.hint.cells) hex(c, 0.95, null, '#ffd35c');
+    if (ui.deploy) hex(ui.deploy.cell, 0.95, 'rgba(31,123,255,.35)', '#fff');
+    if (ui.preview) hex(ui.preview.cell, 0.95, ui.preview.target ? 'rgba(255,60,30,.4)' : 'rgba(31,123,255,.35)', '#fff');
+    if (ui.ability) for (let i = 0; i < CELLS; i++) if (dist(i, ui.ability.cell) <= ui.ability.radius) hex(i, 0.95, ui.ability.ok ? 'rgba(255,190,40,.55)' : 'rgba(120,0,0,.4)', '#fff');
+    for (const b of [0, 1]) { const p = this.project(sim.map.bases[b]); g.fillStyle = b ? '#c93818' : '#1a5fd0'; g.fillRect(p.x - s, p.y - s, 2 * s, 1.6 * s); }
+    for (const u of sim.s.units) { const p = this.projectUnit(u.id); if (ui.selection.has(u.id)) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.arc(p.x, p.y, s * 0.85, 0, 7); g.stroke(); } g.fillStyle = u.side ? '#ff4a2b' : '#1f7bff'; g.beginPath(); u.side ? (g.moveTo(p.x, p.y - s * .8), g.lineTo(p.x + s * .8, p.y), g.lineTo(p.x, p.y + s * .8), g.lineTo(p.x - s * .8, p.y)) : g.arc(p.x, p.y, s * 0.65, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '600 11px Barlow'; g.textAlign = 'center'; g.fillText(u.type.slice(0, 6), p.x, p.y + 4); g.fillRect(p.x - 14, p.y - s - 4, 28 * u.hp / u.maxHp, 4); }
+  }
+}
+// ?real=1 (the shipping view) &map= &cmd= &deck=a,b &rival= &wild=1 (enemy issues random commands) &auto=1 (runs in real time) &portraits=1
+const { GameView } = Q.has('real') ? await import('../src/view/view.js') : {};
+const view = GameView ? new GameView(cv, { quality: 'low' }) : new Stub();
+let portraits = new Map();
+if (Q.has('portraits')) { try { const m = await import('../src/view/portraits.js'); portraits = await m.renderPortraits(null, 0, 160); } catch (e) { console.warn('no portraits yet: ' + e.message); } }
+const deck = (Q.get('deck') || 'rifle,rocket,dingo,bastion,wasp,kestrel').split(',');
+const r = RIVALS[Q.get('rival') || 'pell'];
+const cfg = { map: Q.get('map') || 'proving', seed: 7, sides: [{ deck, commander: Q.get('cmd') || 'voss' }, { deck: r.deck, commander: r.commander }], ai: [null, null], rules: {} };
+let match, hud, input, dirty = true;
+const layout = (snap) => {
+  const w = root.clientWidth, h = root.clientHeight, l = w / h > 1 ? 'wide' : w >= 560 ? 'tall' : 'compact', was = root.dataset.l;
+  root.classList.remove('wide', 'tall', 'compact'); root.classList.add(l); root.dataset.l = l; root.classList.toggle('short', h < 560);
+  hud?.relayout(); view.setViewport({ w, h, dpr: devicePixelRatio || 1, insets: hud?.insets() || { top: 0, right: 0, bottom: 0, left: 0 }, snap });
+  hud?.relayout();
+};
+import { scenes } from './hud-scenes.js';
+const log = [];
+const start = () => {
+  input?.destroy(); hud?.destroy();
+  match = new Match({ cfg: structuredClone(cfg), info: { rivalId: r.id, title: 'Sandbox' }, view, audio: { ui: (n) => log.push('ui:' + n) }, haptic: (n) => log.push('hap:' + n) });
+  if (GameView) view.load(match.sim); else view.sim = match.sim; layout(true);
+  hud = new Hud(document.getElementById('hud'), match, { portraits, haptic: match.haptic }); input = new Input(cv, match, hud);
+  match.on('command', (c) => log.push(JSON.stringify(c))); match.on('deny', (d) => log.push('deny:' + JSON.stringify(d)));
+  layout(true);
+};
+start();
+let queued = 0; new ResizeObserver(() => { if (!queued) queued = requestAnimationFrame(() => { queued = 0; layout(); kt.render(); }); }).observe(root);
+let wildT = 0;
+const wild = (dt) => {
+  if (!Q.has('wild') || (wildT -= dt) > 0) return; wildT = 0.7;
+  const s = match.sim, d = r.deck[Math.floor(Math.random() * r.deck.length)];
+  for (const b of ['barracks', 'factory', 'airfield']) s.issue(1, { t: 'build', structure: b });
+  s.issue(1, { t: 'deploy', unit: d }); if (s.harvesters(1) < 1) s.issue(1, { t: 'deploy', unit: 'harvester' });
+  for (const u of s.army(1)) if (u.order.k === 'idle' && Math.random() < 0.4) s.issue(1, { t: 'move', ids: [u.id], cell: Math.random() < 0.7 ? s.map.keys[Math.floor(Math.random() * s.map.keys.length)] : Math.floor(Math.random() * CELLS) });
+};
+const frame = (dt) => { wild(dt); const events = match.advance(dt); view.frame(match.sim, dt, { events, alpha: match.alpha, ui: match.ui }); hud.update(dt); return events; };
+const kt = (window.__kt = {
+  scene(n, ...a) { scenes[n](kt, ...a); return n; }, view, log, start, frame, get match() { return match; }, get hud() { return hud; }, get input() { return input; },
+  render() { if (!Q.has('auto')) frame(0); },
+  step(ms) { for (let i = 0; i < Math.round(ms / 50); i++) frame(0.05); return `t=${match.sim.time.toFixed(1)}`; },
+  cellXY(c) { const p = view.project(c); return [Math.round(p.x), Math.round(p.y)]; },
+  rich(n = 400) { match.me.credits = n; return n; },
+  build() { const sd = match.me; for (const k in sd.structures) { sd.structures[k] = 1; sd.building[k] = 0; } },
+  spawn(type, cell, side = 0) { return match.sim._spawn(side, type, cell).id; },
+  take() { return log.splice(0).join('\n'); },
+  state() { return JSON.stringify({ sel: [...match.selection], ui: { ...match.ui, selection: undefined }, mode: match.mode, live: input.live.size, drag: !!input.dragger, ins: hud.insets(), toast: document.querySelector('.toast:not([hidden])')?.textContent }); },
+});
+if (Q.has('auto')) { let last = 0; const loop = (t) => { requestAnimationFrame(loop); frame(Math.min(0.1, (t - (last || t)) / 1000)); last = t; }; requestAnimationFrame(loop); }
+</script></body></html>

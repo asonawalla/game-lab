@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8"><title>AI sandbox</title>
+<style>body{margin:0;background:#14110f;color:#eee;font:12px sans-serif}#g{display:grid;gap:4px;padding:4px}</style>
+<div id="g"></div>
+<script type="module">
+// ?a=1&b=0.5&map=proving&seed=1&from=10&step=4&n=12&cols=4&w=440  AI against AI, drawn as a contact sheet.
+// a and b are skills, or a stand-in: novice, casual, solid, expert.
+// &rival=quill makes side 1 that rival. &live=1 plays one board in real time.
+import { Sim } from '../src/sim/sim.js';
+import { CELLS, X, Z, HEX_R } from '../src/sim/hex.js';
+import { UNITS } from '../src/sim/data.js';
+import { RIVALS } from '../src/meta/campaign.js';
+import { BOTS, makeBot } from '../../tools/bots.mjs';
+const q = new URLSearchParams(location.search), num = (k, d) => +(q.get(k) ?? d);
+const DEF = ['rifle', 'rocket', 'scorcher', 'dingo', 'bastion', 'wasp'], rival = RIVALS[q.get('rival')];
+const sim = new Sim({ map: q.get('map') || 'proving', seed: num('seed', 1),
+  sides: [{ deck: DEF, commander: 'voss' }, rival ? { deck: rival.deck, commander: rival.commander } : { deck: DEF, commander: 'voss' }],
+  ai: ['a', 'b'].map((k, i) => (BOTS[q.get(k)] ? null : { skill: num(k, 1), persona: i ? rival?.persona : undefined })) });
+const bots = ['a', 'b'].map((k, i) => (BOTS[q.get(k)] ? makeBot(q.get(k), sim, i, num('seed', 1) * 31 + i) : null)).filter(Boolean);
+const run = (secs) => { for (let i = 0; i < secs * 20 && !sim.s.over; i++) { for (const b of bots) b.tick(); sim.step(); sim.events.length = 0; } };
+const W = num('w', 440), S = W / 24, H = Math.round(S * 17.5) + 34, grid = document.getElementById('g');
+grid.style.gridTemplateColumns = `repeat(${num('cols', 4)}, ${W}px)`;
+const SHORT = { rifle: 'Ri', rocket: 'Ro', scorcher: 'Sc', marksman: 'Mk', runner: 'Rn', dingo: 'Di', bastion: 'Ba', hailstorm: 'Ha', longbow: 'Lb', aegis: 'Ae', colossus: 'Co', wasp: 'Wa', kestrel: 'Ke', swift: 'Sw', anvil: 'An', tender: 'Te', harvester: 'hv' };
+const COL = ['#3f8dff', '#ff5a3b'];
+function draw(cv, shots) {
+  const c = cv.getContext('2d'), px = (i) => [X[i] * S + W / 2, Z[i] * S + (H - 34) / 2 + 2];
+  c.fillStyle = '#221d19'; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < CELLS; i++) {
+    const [x, y] = px(i), t = sim.map.terrain[i], k = sim.s.keys.find((e) => e.cell === i);
+    c.beginPath(); for (let a = 0; a < 6; a++) { const g = Math.PI / 6 + (a * Math.PI) / 3; c.lineTo(x + Math.cos(g) * HEX_R * S * 0.95, y + Math.sin(g) * HEX_R * S * 0.95); } c.closePath();
+    c.fillStyle = k ? (k.owner < 0 ? '#caa84a' : k.owner ? '#8d3524' : '#234f95') : t === '#' ? '#0c0a09' : t === '~' ? '#1c3a45' : t === '+' ? '#3f4a31' : t === 'S' ? '#777' : t === 'B' ? COL[X[i] > 0 ? 1 : 0] : '#3a332d';
+    c.fill();
+    if (sim.s.crate.cell === i) { c.fillStyle = '#ff0'; c.fillRect(x - 3, y - 3, 6, 6); }
+  }
+  c.lineWidth = 1;
+  for (const u of sim.s.units) {
+    const p = u.to >= 0 ? u.p : 0, [x0, y0] = px(u.from), [x1, y1] = px(u.to >= 0 ? u.to : u.from), x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p, air = UNITS[u.type].layer === 'air';
+    if (u.order.k === 'move') { const [a, b] = px(u.order.cell); c.strokeStyle = COL[u.side] + '88'; c.beginPath(); c.moveTo(x, y); c.lineTo(a, b); c.stroke(); }
+    if (u.target > 0) { const v = sim.unit(u.target); if (v) { const [a, b] = px(v.cell); c.strokeStyle = '#ffee88cc'; c.beginPath(); c.moveTo(x, y); c.lineTo(a, b); c.stroke(); } }
+    c.fillStyle = COL[u.side]; c.beginPath(); c.arc(x, y - (air ? 5 : 0), S * 0.62, 0, 7); c.fill(); if (air) { c.strokeStyle = '#fff'; c.stroke(); }
+    c.fillStyle = '#fff'; c.font = `bold ${Math.round(S * 0.72)}px sans-serif`; c.textAlign = 'center'; c.fillText(SHORT[u.type] + (u.rank ? '+' : ''), x, y - (air ? 5 : 0) + 4);
+    c.fillStyle = '#000'; c.fillRect(x - 10, y + S * 0.62 - 1, 20, 3); c.fillStyle = '#6f6'; c.fillRect(x - 10, y + S * 0.62 - 1, (20 * u.hp) / u.maxHp, 3);
+  }
+  for (const z of sim.s.zones) { const [x, y] = px(z.cell); c.strokeStyle = COL[z.side]; c.lineWidth = 2; c.beginPath(); c.arc(x, y, S * 3, 0, 7); c.stroke(); }
+  c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.textAlign = 'left';
+  const m = sim.s.aiMem.map((e) => (e.plan ? e.plan.posture + ' ' + (e.outlook ?? '') : ''));
+  c.fillText(`t ${sim.time.toFixed(0)}  T ${sim.s.silo.t.toFixed(0)} ${sim.s.silo.phase}  base ${sim.s.sides.map((d) => Math.round(d.baseHp)).join(' / ')}  $ ${sim.s.sides.map((d) => Math.floor(d.credits)).join(' / ')}`, 6, H - 20);
+  c.fillText(`${m[0]}   |   ${m[1]}   apm ${sim.s.aiMem.map((e) => Math.round((e.acts || 0) / sim.time * 60)).join(' / ')}`, 6, H - 6);
+}
+const board = () => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; grid.append(cv); return cv; };
+if (q.get('live')) {
+  const cv = board(); let last = performance.now(), acc = 0;
+  const loop = (now) => { acc += Math.min(0.2, (now - last) / 1000); last = now; while (acc > 0.05) { run(0.05); acc -= 0.05; } draw(cv); if (!sim.s.over) requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+} else {
+  run(num('from', 10));
+  for (let i = 0; i < num('n', 12) && !sim.s.over; i++) { draw(board()); run(num('step', 4)); }
+}
+window.__kt = { sim, state: () => JSON.stringify({ time: sim.time, over: sim.s.over }) };
+</script>

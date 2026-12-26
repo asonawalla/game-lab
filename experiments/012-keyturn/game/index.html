@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keyturn</title>
+<meta name="claude:search" content="Keyturn is a single-player real-time tactics game on a small hex board, made for folding phones and good on any screen. You field infantry, vehicles and aircraft to take the keys around the middle; the side with more keys when the clock reaches zero launches a missile at the enemy base. A campaign of twelve missions and a rated ladder.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#17231e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Keyturn">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-180.png">
+<style>
+/* The loading screen stands on its own feet: it has to be right exactly when other files do not arrive. */
+html { background: #17231e; }
+#curtain { position: fixed; inset: 0; z-index: 50; display: grid; align-content: center; justify-items: center; padding: 24px; background: #17231e; color: #f4ecd6; font: 500 17px/1.35 Barlow, "Arial Narrow", system-ui, sans-serif; text-align: center; transition: opacity .28s, visibility 0s .28s; }
+#curtain strong { font: 700 72px/1 Stencil, Barlow, "Arial Narrow", system-ui, sans-serif; }
+#curtain div { display: grid; justify-items: center; align-content: start; gap: 12px; height: 140px; margin-top: 20px; } /* room for the longest message, so the name never moves */
+#curtain i { width: 220px; height: 8px; border-radius: 4px; overflow: hidden; background: #2f443a; }
+#curtain i::before { content: ""; display: block; height: 100%; transform: scaleX(var(--done, 0)); transform-origin: 0 0; background: #f4ecd6; transition: transform .25s; }
+#curtain-note { max-width: 19em; text-wrap: balance; }
+#curtain button { margin-top: 8px; min-width: 160px; min-height: 52px; padding: 0 20px; border: 0; border-radius: 10px; background: #f4ecd6; color: #14201b; font: 600 19px/1.1 Barlow, "Arial Narrow", system-ui, sans-serif; }
+#curtain [hidden], #curtain.stuck i { display: none; }
+#curtain.off { opacity: 0; visibility: hidden; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { #curtain, #curtain i::before { transition: none; } }
+</style>
+<script>
+// Everything the loading screen can say. Kept apart from the game's modules, because those are what may not arrive.
+(() => {
+  const FILES = 77; // what the game starts with; tools/release.mjs keeps the number
+  const el = (id) => document.getElementById(id);
+  let words = '', button = true;
+  const show = () => { if (!words || !el('curtain')) return; el('curtain-note').textContent = words; el('curtain-reload').hidden = !button; el('curtain').classList.toggle('stuck', failed); };
+  const say = (text, reload = true) => { if (window.__booted) return; words = text; button = reload; show(); };
+  let failed = false;
+  const fail = (e) => {
+    const { tagName, rel } = e.target || {};
+    if (window.__booted || (tagName === 'LINK' && rel !== 'stylesheet')) return;
+    if (tagName === 'LINK') window.__stopped = true; // without its styles the game is a heap of buttons, so main.js leaves this screen up
+    failed = true;
+    if (!tagName && !document.createElement('canvas').getContext('webgl2')) say('Keyturn needs 3D graphics, and they are turned off in this browser.', false);
+    else say('Part of the game did not load. Check your connection, then reload.');
+  };
+  addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+  addEventListener('DOMContentLoaded', show);
+  setTimeout(() => { if (!failed) say('Still loading.'); }, 15e3);
+  const count = () => {
+    if (window.__booted) return;
+    const got = performance.getEntriesByType('resource').filter((r) => /\.(js|css)(\?|$)/.test(r.name)).length;
+    el('curtain')?.style.setProperty('--done', Math.min(1, got / FILES)); setTimeout(count, 150);
+  };
+  count();
+})();
+</script>
+<link rel="preload" href="fonts/stencil.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/ui.css">
+<link rel="stylesheet" href="css/title.css">
+<link rel="stylesheet" href="css/campaign.css">
+<link rel="stylesheet" href="css/loadout.css">
+<link rel="stylesheet" href="css/system.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="vendor/three.core.min.js">
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="Board"></canvas>
+  <div id="hud"></div>
+  <div id="menus"></div>
+  <div id="curtain"><strong>Keyturn</strong><div><i aria-hidden="true"></i><span id="curtain-note" role="status">Loading</span><button id="curtain-reload" type="button" onclick="location.reload()" hidden>Reload</button></div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

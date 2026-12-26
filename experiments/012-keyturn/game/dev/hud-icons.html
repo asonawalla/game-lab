@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="../css/base.css">
+<style>html,body{overflow:auto;background:#9fbfae;color:#14201b;height:auto}.g{display:flex;flex-wrap:wrap;gap:6px;padding:8px}.c{width:58px;text-align:center;font-size:10px;line-height:1}.c svg{width:36px;height:36px;display:block;margin:auto}.b .c{width:124px}.b svg{width:120px;height:120px}.s svg{width:34px;height:34px}.t svg{width:14px;height:14px}</style>
+<div id="r"></div><script type="module">
+import {icon,ICON_NAMES} from '../src/ui/icons.js';
+const q=new URLSearchParams(location.search).get('b');const B=ICON_NAMES.filter(n=>/^(cmd|rival)-/.test(n)),G=ICON_NAMES.filter(n=>!/^(cmd|rival)-/.test(n));
+r.innerHTML=q?`<div class="g b">${B.map(n=>`<div class=c>${icon(n)}${n}</div>`).join('')}</div><div class="g s">${B.map(n=>icon(n)).join('')}</div>`:`<div class="g">${G.map(n=>`<div class=c>${icon(n)}${n}</div>`).join('')}</div><div class="g t">${G.map(n=>icon(n)).join('')}</div>`;
+</script>

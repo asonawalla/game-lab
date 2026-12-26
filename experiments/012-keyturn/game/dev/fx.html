@@ -1,0 +1,183 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Effects sandbox</title>
+<style>
+  body { margin: 0; background: #21332d; font: 13px system-ui; color: #f4ecd6; overflow: hidden; }
+  canvas { position: absolute; inset: 0; } #sheet { z-index: 2; display: none; }
+  #bar { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px; z-index: 1; }
+  #bar button { font: inherit; padding: 5px 8px; background: #171b19; color: inherit; border: 1px solid #55776a; border-radius: 4px; }
+</style>
+<canvas id="gl"></canvas><canvas id="sheet"></canvas><div id="bar"></div>
+<script>window.__ktExpected = true;</script>
+<script type="module">
+// ?fx=launch&t=1.2&map=proving&quality=high&bar=0   or, from the console / kt eval:
+//   fxdev.sheet('launch', [0.1, 0.5, 1.2, 3.5], { cols: 2, at: 'silo', dist: 20 })
+import * as THREE from '../vendor/three.module.min.js';
+import { Fx } from '../src/view/fx.js';
+import { X, Z, dist, cellFromWorld, WITHIN } from '../src/sim/hex.js';
+import { getMap } from '../src/sim/maps.js';
+import { UNITS, COMMANDERS, RULES, TICK, COMBAT_UNITS } from '../src/sim/data.js';
+
+const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
+if (q.has('game')) { (await import('./fx-game.js')).playGame(q, $('gl')); await new Promise(() => {}); }
+const quality = q.get('quality') || 'high', map = getMap(q.get('map') || 'proving'), portrait = q.has('portrait');
+const canvas = $('gl'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(28, 1, 10, 180);
+const flatLights = { sun: '#fff0d0', sunI: 2.55, sky: '#dcebf2', bounce: '#e2c79a', hemiI: 1.62, sunDir: [-0.62, 1.12, 0.42], horizon: '#f2e4c4' };
+const theme = await import('../src/view/arena-themes.js').then((m) => m.THEMES[map.theme]).catch(() => flatLights);
+scene.background = new THREE.Color(theme.horizon);
+const sun = new THREE.DirectionalLight(theme.sun, theme.sunI); sun.position.set(...theme.sunDir).multiplyScalar(20); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14, near: 1, far: 70 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
+scene.add(sun, new THREE.HemisphereLight(theme.sky, theme.bounce, theme.hemiI));
+let arena = null;
+if (q.get('arena') !== '0') arena = await import('../src/view/arena.js').then((m) => new m.Arena(map)).catch((e) => { console.warn('arena: ' + e.message); return null; });
+if (arena) scene.add(arena.group);
+else { const g = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe6d9bd })); g.receiveShadow = true; scene.add(g); }
+const models = await import('../src/view/models.js').catch(() => null);
+
+// ---------- stand-ins ----------
+const units = new Map(), V = new THREE.Vector3(), statics = new THREE.Group(); scene.add(statics);
+const boxMat = [new THREE.MeshLambertMaterial({ color: 0x1f7bff }), new THREE.MeshLambertMaterial({ color: 0xff4a2b })];
+const block = (w, h, d, side) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), boxMat[side]); m.castShadow = m.receiveShadow = true; return m; };
+const bases = [], silo = { root: new THREE.Group() };
+for (const side of [0, 1]) { const c = map.bases[side]; let m; try { m = models?.makeBase(side)?.root; } catch {} m ||= block(1.5, 1.6, 1.5, side); m.position.set(X[c], 0, Z[c]); if (side) m.rotation.y = Math.PI; statics.add(m); bases[side] = m; }
+try { const s = models?.makeSilo(); if (s) { silo.root = s.root; silo.missile = s.missile; } } catch {}
+if (!silo.root.children.length) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.4, 12).translate(0, 0.2, 0), new THREE.MeshLambertMaterial({ color: 0x8b9a92 })); c.castShadow = true; silo.root.add(c); }
+silo.root.position.set(X[map.silo], 0, Z[map.silo]); statics.add(silo.root);
+let nextId = 1;
+function put(type, side, cell, face) {
+  const d = UNITS[type], id = nextId++, air = d.layer === 'air'; let made = null, root;
+  try { made = models?.makeUnit?.(type, side); } catch (e) { console.warn(e.message); }
+  root = made?.root || (d.cls === 'inf' ? block(0.5, 0.6, 0.5, side) : type === 'colossus' ? block(1.3, 1.9, 1.2, side) : block(1.25, air ? 0.35 : 0.75, 0.85, side));
+  root.position.set(X[cell], air && !made ? 1.5 : 0, Z[cell]); root.rotation.y = -(face ?? (side ? Math.PI : 0));
+  scene.add(root); units.set(id, { id, type, side, cell, root, made, air });
+  return id;
+}
+const shakes = [];
+const ctx = {
+  silo,
+  unitPos(id, out) { const u = units.get(id); if (!u) return false; out.copy(u.root.position); if (u.air) out.y = 1.5; return true; },
+  muzzle(id, out) { const u = units.get(id); if (!u) return false; if (u.made?.muzzle) { u.root.updateWorldMatrix(true, true); u.made.muzzle(out); return true; } const f = u.root.rotation.y; out.copy(u.root.position); out.x += Math.cos(f) * 0.6; out.z -= Math.sin(f) * 0.6; out.y += u.air ? -0.05 : 0.6; return true; },
+  cellPos(cell, out) { return out.set(X[cell], 0, Z[cell]); },
+  basePos(side, out) { return out.copy(bases[side].position); },
+  shake(a) { shakes.push(+a.toFixed(2)); },
+};
+let fx = new Fx(scene, { quality }); fx.setMap(map);
+
+// ---------- scenarios: lists of [time, event] ----------
+let time = 0, queue = [], frames = 0;
+const at = (t, type, data) => queue.push({ t, ev: { type, ...data } });
+const MIDDLE = cellFromWorld(0, 0), near = (x, z) => cellFromWorld(x * 2, z * 1.732, 3);
+function shots(id, target, from, to, n, t0 = 0.05) {
+  const u = units.get(id), d = UNITS[u.type], c = target > 0 ? units.get(target).cell : map.bases[1 - u.side];
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * d.reload;
+    if (d.heal) { at(t, 'heal', { id, target, side: u.side }); continue; }
+    const time2 = d.shotTime * (d.shot === 'rocket' || d.shot === 'arty' ? Math.max(1, dist(from, c) * 0.6) : 1);
+    at(t, 'fire', { id, side: u.side, unit: u.type, shot: d.shot, from, target, cell: c, time: time2 });
+    at(t + Math.max(TICK, (Math.ceil(time2 / TICK - 1e-6) - 1) * TICK), 'hit', { side: u.side, unit: u.type, shot: d.shot, target, cell: c });
+  }
+}
+const FOE = { hailstorm: 'kestrel', swift: 'wasp', scorcher: 'rifle', marksman: 'rifle', runner: 'rifle', rifle: 'rocket', longbow: 'bastion', wasp: 'rifle' };
+function duel(type, foeType, side = 0) {
+  const d = UNITS[type], a = near(-Math.max(1, d.range) / 2, 0), b = near(Math.ceil(d.range / 2) + (d.range === 1 ? 0.01 : 0), 0), L = side ? b : a, R = side ? a : b;
+  const id = put(type, side, L, side ? Math.PI : 0), f = put(d.heal ? 'bastion' : foeType || FOE[type] || 'bastion', d.heal ? side : 1 - side, R, side ? 0 : Math.PI);
+  shots(id, f, L, R, Math.ceil(2.4 / d.reload));
+}
+const kill = (type, side = 1) => { const c = MIDDLE, id = put(type, side, c); at(0.05, 'death', { id, side, unit: type, cell: c, by: 0 }); };
+const cast = (who, side = 0, dx = 2, extra) => { const c = COMMANDERS[who], cell = cellFromWorld(dx * 2, 0); extra?.(cell); at(0.05, 'ability', { side, ability: c.ability, cell: c.radius < 0 ? -1 : c.ability === 'lockout' ? map.keys[1] : cell, commander: who }); if (c.delay) at(0.05 + c.delay, 'strike', { side, ability: c.ability, cell }); };
+const SC = {
+  key: () => at(0.05, 'key', { cell: map.keys[1], side: 0, id: 0 }), unjam: () => at(0.05, 'unjam', { cell: map.keys[1] }),
+  crate: () => at(0.05, 'crate', { cell: MIDDLE }), pickup: () => at(0.05, 'pickup', { cell: MIDDLE, side: 0, id: 0, credits: 45 }),
+  promote: () => { const a = put('bastion', 0, MIDDLE), b = put('rifle', 1, near(2, 0)); at(0.05, 'promote', { id: a, side: 0, rank: 2 }); at(0.05, 'promote', { id: b, side: 1, rank: 1 }); },
+  deploy: () => { for (const [t, s, x] of [['bastion', 0, -1], ['rifle', 1, 1], ['kestrel', 0, 0]]) { const id = put(t, s, near(x, 0)); at(0.05, 'deploy', { id, side: s, unit: t, cell: near(x, 0) }); } },
+  build: () => { at(0.05, 'build', { side: 0, structure: 'barracks' }); at(2.55, 'built', { side: 0, structure: 'barracks' }); },
+  harvest: () => { const id = put('harvester', 0, MIDDLE); at(0.05, 'harvest', { id, side: 0 }); },
+  gun: () => { const f = put('rifle', 1, near(-3, 0)); for (let i = 0; i < 4; i++) at(0.05 + i * 0.5, 'gun', { side: 0, target: f, cell: near(-3, 0) }); },
+  countdown: () => { for (let i = 5; i > 0; i--) at(0.05 + (5 - i), 'countdown', { n: i, leader: 0 }); at(5.05, 'launch', { by: 0, n: 1 }); },
+  deadlock: () => at(0.05, 'deadlock', {}), reload: () => at(0.05, 'reload', { t: 50 }),
+  launch: () => { at(0.05, 'launch', { by: 0, n: 1 }); at(0.05 + RULES.flight, 'impact', { side: 1, dmg: 1000 }); },
+  launchThem: () => { at(0.05, 'launch', { by: 1, n: 1 }); at(0.05 + RULES.flight, 'impact', { side: 0, dmg: 1000 }); },
+  impact: () => at(0.05, 'impact', { side: 1, dmg: 1000 }),
+  over: () => { at(0.05, 'impact', { side: 1, dmg: 1000 }); at(0.05, 'over', { winner: 0, reason: 'missile' }); },
+  overUnits: () => at(0.05, 'over', { winner: 0, reason: 'units' }),
+  lance: () => cast('voss', 0, 2, (c) => { put('bastion', 1, c); put('rifle', 1, WITHIN[1][c][1]); put('dingo', 1, WITHIN[1][c][3]); }), lanceThem: () => cast('voss', 1, -2),
+  repair: () => cast('okoro', 0, 0, (c) => { put('bastion', 0, c); put('rifle', 0, WITHIN[2][c][9]); }), pod: () => cast('rook'), podThem: () => cast('rook', 1, -2), emp: () => cast('halloran', 0, 2, (c) => { put('bastion', 1, c); put('kestrel', 1, WITHIN[1][c][2]); }), lockout: () => { cast('sable'); at(8.05, 'unjam', { cell: map.keys[1] }); },
+  overdrive: () => { for (const [t, x, z] of [['bastion', -2, 0], ['rifle', -1, 1], ['kestrel', 0, -1], ['dingo', 1, 1]]) { const id = put(t, 0, near(x, z)); fx.event({ type: 'deploy', id, side: 0, unit: t, cell: near(x, z) }, ctx); } at(0.8, 'ability', { side: 0, ability: 'overdrive', cell: -1, commander: 'drey' }); },
+  // Everything at once: the readability test.
+  battle: () => {
+    const L = [['rifle', -1, -2], ['rocket', -2, -1], ['bastion', -1, 0], ['hailstorm', -2, 1], ['longbow', -4, 0], ['scorcher', 0, 1], ['wasp', 1, 2], ['kestrel', -1, 3], ['dingo', -1, -3], ['tender', -2, 0]];
+    const R = [['rifle', 1, -2], ['rocket', 2, -1], ['bastion', 1, 0], ['hailstorm', 2, 2], ['marksman', 4, 0], ['colossus', 2, 0], ['wasp', 0, 3], ['anvil', 1, 1], ['dingo', 1, -3], ['swift', 2, 3]];
+    const a = L.map(([t, x, z]) => put(t, 0, near(x, z))), b = R.map(([t, x, z]) => put(t, 1, near(x, z), Math.PI));
+    const pick = (ids, u) => { let best = 0, bd = 99; for (const id of ids) { const v = units.get(id), m = UNITS[u.type].vs[UNITS[v.type].cls] || 0, dd = dist(u.cell, v.cell); if (m && dd <= UNITS[u.type].range && dd - m < bd) { bd = dd - m; best = id; } } return best; };
+    for (const [me, them] of [[a, b], [b, a]]) for (const id of me) { const u = units.get(id), t = UNITS[u.type].heal ? a[2] : pick(them, u); if (t) shots(id, t, u.cell, 0, Math.ceil(3.6 / UNITS[u.type].reload), 0.05 + (id % 7) * 0.06); }
+    at(1.3, 'death', { id: b[8], side: 1, unit: 'dingo', cell: units.get(b[8]).cell }); at(1.9, 'death', { id: a[0], side: 0, unit: 'rifle', cell: units.get(a[0]).cell }); at(2.4, 'death', { id: b[6], side: 1, unit: 'wasp', cell: units.get(b[6]).cell }); at(2.1, 'key', { cell: map.keys[1], side: 1, id: 0 });
+  },
+};
+for (const t of COMBAT_UNITS) SC[t] = () => duel(t);
+for (const t of COMBAT_UNITS) SC[t + 'Them'] = () => duel(t, null, 1);
+for (const t of Object.keys(UNITS)) SC['kill_' + t] = () => kill(t);
+SC.siege = () => { for (const [t, z] of [['bastion', 0], ['kestrel', -1], ['anvil', 1]]) { const c = near(t === 'anvil' ? 4.5 : 3.5, z), id = put(t, 0, c); shots(id, -1, c, 0, 3, 0.05 + z * 0.1 + 0.1); } };
+
+// ---------- stepping ----------
+function reset() {
+  for (const u of units.values()) u.root.removeFromParent();
+  units.clear(); nextId = 1; queue = []; time = 0; frames = 0; shakes.length = 0;
+  fx.clear(); fx.seed = 7; for (const b of bases) b.visible = true;
+  if (silo.missile) silo.missile.visible = true;
+}
+function tick(dt) {
+  time += dt;
+  for (const e of queue) if (!e.done && e.t <= time) { e.done = true; fx.event(e.ev, ctx); if (e.ev.type === 'death') { const u = units.get(e.ev.id); u?.root.removeFromParent(); units.delete(e.ev.id); } }
+  for (const u of units.values()) u.made?.update?.(dt, { moving: false, speed: 0, aim: u.side ? Math.PI : 0, fired: false, stunned: false, t: time, hp: 1 });
+  fx.update(dt, camera);
+}
+function run(name, until = 0) { reset(); if (!SC[name]) throw new Error('unknown: ' + name + '. ' + Object.keys(SC).join(' ')); SC[name](); advance(until); return `${name} t=${time.toFixed(2)}`; }
+function advance(until) { while (time < until - 1e-6) tick(Math.min(1 / 60, until - time)); }
+const focus = { x: 0, y: 0, z: 0, d: 0 };
+const place = (o = {}) => {
+  const p = o.at === 'silo' ? silo.root.position : o.at === 'foe' ? bases[1].position : o.at === 'home' ? bases[0].position : Array.isArray(o.at) ? { x: o.at[0], y: 0, z: o.at[1] } : { x: 0, y: 0, z: 0 };
+  focus.x = p.x; focus.z = p.z; focus.d = o.dist || 0; focus.y = o.y || 0;
+};
+function frame(w, h) {
+  // The game's lens is long and distant; zooming narrows it instead of moving in, so tall beams stay in front of the camera.
+  const a = w / h, tall = portrait || a < 1, pitch = 0.95, d = 56, tan = Math.tan(0.2443) * (focus.d ? focus.d / d : 1), k = focus.d ? 1 : Math.max(tall ? 13.5 : 9.2, (tall ? 9.8 : 13.4) / a) / (d * Math.tan(0.2443));
+  camera.fov = (2 * Math.atan(tan * k) * 180) / Math.PI;
+  const dx = tall ? -Math.cos(pitch) : 0, dz = tall ? 0 : Math.cos(pitch);
+  camera.aspect = a; camera.position.set(focus.x + dx * d, focus.y + Math.sin(pitch) * d, focus.z + dz * d); camera.lookAt(focus.x, focus.y, focus.z); camera.updateProjectionMatrix();
+}
+function render(w = innerWidth, h = innerHeight, dpr = 1) {
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; frame(w, h); renderer.render(scene, camera);
+}
+// Contact sheet: one scenario at several moments in one picture.
+function sheet(name, times, o = {}) {
+  place(o); const cols = o.cols || 3, w = o.w || Math.floor(innerWidth / cols), h = o.h || Math.floor(w * 0.68), s = $('sheet'), rows = Math.ceil(times.length / cols), g = s.getContext('2d');
+  s.width = w * cols; s.height = h * rows; s.style.display = 'block'; run(name, 0); const info = [];
+  times.forEach((t, i) => {
+    advance(t); render(w, h, 1); const x = (i % cols) * w, y = Math.floor(i / cols) * h;
+    g.drawImage(canvas, x, y, w, h); g.fillStyle = '#000a'; g.fillRect(x, y, 78, 18); g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(t.toFixed(2) + 's', x + 5, y + 13); info.push(stats());
+  });
+  return { name, info, shakes: [...shakes] };
+}
+// One row per scenario.
+function strips(rows, o = {}) {
+  place(o); const cols = Math.max(...rows.map((r) => r[1].length)), w = o.w || Math.floor(innerWidth / cols), h = o.h || Math.floor(innerHeight / rows.length), s = $('sheet'), g = s.getContext('2d'), info = [];
+  s.width = w * cols; s.height = h * rows.length; s.style.display = 'block';
+  rows.forEach(([name, times], j) => {
+    run(name, 0);
+    times.forEach((t, i) => { advance(t); render(w, h, 1); g.drawImage(canvas, i * w, j * h, w, h); g.fillStyle = '#000a'; g.fillRect(i * w, j * h, i ? 40 : 110, 18); g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText((i ? '' : name + ' ') + t.toFixed(2), i * w + 4, j * h + 13); });
+    info.push([name, stats().puffs]);
+  });
+  return info;
+}
+const stats = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, puffs: fx.puffs.high, specks: fx.specks.high, chips: fx.chips.high, sprites: fx.sprites.high, marks: fx.marks.high });
+function single(name, t, o = {}) { $('sheet').style.display = 'none'; place(o); run(name, t); render(innerWidth, innerHeight, o.dpr || 1); return stats(); }
+
+if (q.get('bar') !== '0') for (const n of Object.keys(SC)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { $('sheet').style.display = 'none'; live = true; run(n, 0); }; $('bar').append(b); }
+let live = q.has('live'), last = 0;
+const loop = (t) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (!live) return; tick(dt * (+q.get('speed') || 1)); render(); }; requestAnimationFrame(loop);
+window.fxdev = { run, sheet, strips, single, stats, render, place, advance, fx, scene, renderer, camera, units, ctx, SC, THREE };
+window.__kt = { render: () => { if (!live) return; }, step: (ms) => { advance(time + ms / 1000); render(); return stats(); }, state: () => ({ time, ...stats(), shakes }), cellXY: (id) => { V.set(X[id], 0, Z[id]).project(camera); return [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight]; } };
+if (q.has('fx')) single(q.get('fx'), +q.get('t') || 0.3); else render();
+</script>
