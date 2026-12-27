@@ -1,0 +1,30 @@
+{
+  "name": "Riftline",
+  "short_name": "Riftline",
+  "description": "Single-player tactical battles",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "./assets/avatar.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/avatar.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/home-icon.png",
+      "type": "image/png",
+      "sizes": "180x180"
+    }
+  ]
+}

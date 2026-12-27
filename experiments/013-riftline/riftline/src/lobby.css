@@ -1,0 +1,318 @@
+:root {
+  --opening-wide: url(./assets/opening.webp);
+  --opening-tall: url(./assets/opening-tall.webp);
+}
+
+/* The opening match is an exhibition, with no orders or status readouts. */
+.home {
+  --vertical: 0;
+  --poster: var(--opening-wide);
+  --head: clamp(50px, 11vh, 104px);
+  --control: clamp(44px, 7.6vh, 64px);
+  --edge: clamp(12px, 2.32vw, 48px);
+  display: grid;
+  grid-template: var(--head) minmax(0, 1fr) auto / minmax(0, 1fr);
+  grid-template-areas: 'header' 'game' 'menu';
+  padding: var(--top) var(--right) var(--btm) var(--left);
+  isolation: isolate;
+}
+.home-header {
+  grid-area: header;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding-inline: var(--edge) calc(var(--edge) - 8px);
+}
+.home-header h1 {
+  width: clamp(123px, min(29vw, 32vh), 312px);
+}
+.wordmark {
+  display: block;
+  width: 100%;
+}
+.profile,
+.tools {
+  display: flex;
+  align-items: center;
+}
+.profile {
+  justify-self: start;
+  gap: 0.53em;
+  height: var(--control);
+  font-size: clamp(0.99rem, 2.53vmin, 1.3rem);
+}
+.profile .ico {
+  height: 1em;
+  width: 1em;
+  color: var(--muted);
+}
+.profile .face {
+  height: calc(var(--control) - 3px);
+  clip-path: var(--cut);
+}
+.tools {
+  justify-self: end;
+  gap: clamp(1px, 1vw, 14px);
+}
+.tools .icon-button {
+  font-size: clamp(1rem, 2.97vmin, 1.5rem);
+}
+.showcase {
+  grid-area: game;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+  isolation: isolate;
+  background: #2e3740;
+}
+#theater:not(.loaded) {
+  background: var(--poster) center/100% 100% no-repeat;
+}
+.dock {
+  grid-area: menu;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr);
+  align-items: center;
+  gap: clamp(4px, 1.02vw, 16px);
+  padding: clamp(9px, 2.15vh, 26px) var(--edge);
+  font-size: clamp(0.94rem, 2.86vmin, 1.42rem);
+}
+.dock.restore {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr);
+}
+.dock button {
+  height: clamp(46px, 9.5vh, 78px);
+}
+.dock-key {
+  line-height: 1.08;
+  background: var(--surface);
+}
+.dock .primary {
+  font-size: 1.21em;
+}
+@media (max-height: 470px), (max-width: 800px) {
+  .dock {
+    --edge: 10px;
+    font-size: clamp(0.88rem, 2.2vw, 1rem);
+    padding-block: 8px;
+  }
+  .dock.restore {
+    font-size: clamp(0.83rem, 2.08vw, 1rem);
+  }
+  .dock .primary {
+    font-size: 1.15em;
+  }
+}
+@media (max-aspect-ratio: 11/10), (max-width: 550px) {
+  .home {
+    --vertical: 1;
+    --poster: var(--opening-tall);
+    --head: clamp(56px, 10vw, 88px);
+    --control: clamp(44px, 7.6vw, 62px);
+  }
+  .home-header h1 {
+    width: clamp(112px, 37vw, 222px);
+  }
+  .dock,
+  .dock.restore {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 10px var(--edge) 12px;
+    gap: clamp(5px, 1.3vw, 10px);
+    font-size: clamp(0.888rem, 3.66vw, 1.1rem);
+  }
+  .dock.restore {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .dock button {
+    height: clamp(46px, 7.26vh, 62px);
+  }
+  .dock .primary {
+    grid-column: 1/-1;
+    grid-row: 1;
+    font-size: clamp(1.12rem, 3vw, 1.33rem);
+  }
+  .home-header .tools {
+    gap: 0;
+  }
+  .showcase .scenery {
+    background-image: var(--tall);
+  }
+}
+@media (max-width: 530px) {
+  .profile span:not(.face) {
+    display: none;
+  }
+  .profile {
+    gap: 3px;
+    justify-content: start;
+  }
+  .profile .face {
+    height: 39px;
+  }
+  .dock .dock-key {
+    background: none;
+  }
+  .dock.restore {
+    --edge: 6px;
+    gap: 2px;
+    font:
+      600 clamp(0.89rem, 4.35vw, 1.2rem)/1 Cond,
+      sans-serif;
+  }
+  .dock.restore .primary {
+    font-family: Barlow, sans-serif;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+}
+@media (max-width: 354px) {
+  .dock {
+    --edge: 7px;
+    font:
+      600 1rem/1 Cond,
+      sans-serif;
+  }
+  .dock .primary {
+    font-family: Barlow, sans-serif;
+    font-weight: 700;
+  }
+  .home-header h1 {
+    width: 112px;
+  }
+}
+
+#app[data-fold='book'] .home {
+  --vertical: 1;
+  --poster: var(--opening-tall);
+  grid-template:
+    minmax(114px, 0.37fr) minmax(0, 1fr) / calc(var(--first-panel) - var(--left)) var(--fold-gap)
+    minmax(0, 1fr);
+  grid-template-areas: 'game . header' 'game . menu';
+}
+#app[data-fold='book'] .showcase .scenery {
+  background-image: var(--tall);
+}
+#app[data-fold='book'] .home-header {
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 12px;
+  padding: 6px 4vw 10px;
+}
+#app[data-fold='book'] .home-header h1 {
+  grid-row: 1;
+  grid-column: 1/-1;
+  justify-self: center;
+  width: 55%;
+}
+#app[data-fold='book'] .dock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 4vw 12px;
+  gap: clamp(5px, 1.3vh, 10px);
+}
+#app[data-fold='book'] .dock button {
+  width: 100%;
+  min-height: 44px;
+  height: clamp(44px, 8vh, 65px);
+}
+#app[data-fold='book'] .dock .primary {
+  order: -1;
+}
+#app[data-fold='table'] .home {
+  --vertical: 0;
+  --poster: var(--opening-wide);
+  grid-template-rows: calc(var(--first-panel) - var(--top)) var(--fold-gap) auto minmax(0, 1fr);
+  grid-template-areas: 'game' '.' 'header' 'menu';
+}
+#app[data-fold='table'] .home-header {
+  height: calc(var(--head) * 1.5);
+}
+#app[data-fold='table'] .showcase .scenery {
+  background-image: var(--wide);
+}
+#app[data-fold='table'] .dock {
+  padding-inline: 4vw;
+  align-content: center;
+  gap: 2vw;
+}
+#app[data-fold='table'] .dock button {
+  height: clamp(54px, 8vh, 80px);
+}
+
+/* Respect the actual segment sizes reported by the device in all menus. */
+#app[data-fold='book'] #main :is(.stage, .utility-body) {
+  grid-template-columns: minmax(0, calc(var(--first-panel) - var(--left) - 2 * var(--inset))) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: calc(var(--fold-gap) + 2 * var(--inset));
+  align-items: center;
+}
+#app[data-fold='book'] #main .ops-list {
+  margin-right: calc(100% - var(--first-panel) + var(--left) + var(--inset));
+}
+#app[data-fold='table'] #main :is(.stage, .utility-body) {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    minmax(0, calc(var(--first-panel) - var(--top) - clamp(54px, 11cqmin, 92px) - var(--inset)))
+    minmax(0, 1fr);
+  gap: calc(var(--fold-gap) + 2 * var(--inset));
+  align-items: center;
+}
+#app[data-fold='table'] #main .ops-list {
+  max-height: calc(var(--first-panel) - var(--top) - clamp(54px, 11cqmin, 92px) - var(--inset));
+}
+#app[data-fold='table'] #main :is(.lesson-list, .switches) {
+  max-height: 100%;
+  overflow-y: auto;
+}
+#app[data-fold='table'] #main .lesson-list {
+  height: 100%;
+}
+#app[data-fold='table'] #main .stage {
+  --space: 12px;
+  --row: 42px;
+}
+#app[data-fold='table'] #main .unit-list {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#app[data-fold='table'] #main .unit-list .unit-tab {
+  width: 100%;
+  max-width: clamp(50px, 8vh, 74px);
+  justify-self: center;
+}
+#app[data-fold='table'] #main .fact {
+  min-height: 31px;
+}
+#app[data-fold='table'] #main .fact .info {
+  height: 32px;
+}
+#app[data-fold='table'] #main .armory .stage {
+  --space: 8px;
+}
+#app[data-fold='table'] #main .unit-details dl {
+  margin-top: 2px;
+}
+#app[data-fold='table'] #main .map-preview {
+  aspect-ratio: auto;
+  width: 100%;
+  height: 100%;
+}
+#app[data-fold='table'] #main .visual {
+  height: 100%;
+}
+#app[data-fold='table'] #main .group-title {
+  min-height: 32px;
+}
+#app[data-fold='table'] #main .group-title .info {
+  height: 32px;
+}
+#app[data-fold='table'] #main .name {
+  font-size: 2rem;
+}
+#app[data-fold='table'] #main .select-mission {
+  height: 44px;
+}
+#app[data-fold='book'] #main .visual {
+  height: 100%;
+}

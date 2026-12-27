@@ -1,0 +1,22 @@
+{
+  "name": "riftline",
+  "private": true,
+  "version": "3.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-isolation=none --test-concurrency=1 tests/*.test.js",
+    "build": "node scripts/build.mjs",
+    "balance": "node scripts/balance.mjs",
+    "objectives": "node qa/objectives.mjs",
+    "daily": "node qa/daily.mjs",
+    "raids": "node qa/raids.mjs",
+    "rotate": "node qa/rotate.mjs",
+    "stress": "node qa/stress.mjs",
+    "pursuit": "node qa/pursuit.mjs",
+    "bake": "node art/mobiles.mjs && node art/scenery.mjs && node art/metal.mjs && node art/smoke.mjs && node art/opening.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "esbuild": "0.28.2"
+  }
+}

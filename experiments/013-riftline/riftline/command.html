@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Riftline">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Fight for three relays in short, single-player tactical battles.">
+<title>Riftline</title>
+<link rel="icon" type="image/png" href="./assets/avatar.png">
+<link rel="apple-touch-icon" href="./assets/home-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" href="./play.js" as="script">
+<link rel="preload" href="./assets/barlow-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/opening.webp" as="image" media="(aspect-ratio > 11/10) and (width > 550px)">
+<link rel="preload" href="./assets/opening-tall.webp" as="image" media="(max-aspect-ratio:11/10), (max-width:550px)">
+<link rel="stylesheet" href="./play.css">
+</head>
+<body>
+<div id="app">
+  <main id="main"></main>
+  <section id="battle" aria-label="Battle" hidden></section>
+  <div id="modal" role="dialog" aria-modal="true" hidden></div>
+  <div id="tip" role="tooltip" hidden></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<noscript>Turn on JavaScript to play Riftline.</noscript>
+<script src="./play.js" defer></script>
+</body>
+</html>

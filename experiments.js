@@ -622,6 +622,62 @@ window.GAME_LAB = {
         "It does not start when the file is opened straight from disk; it needs a web address, such as this site or a local server."
       ],
       "dir": "experiments/012-keyturn"
+    },
+    {
+      "id": "013-riftline",
+      "title": "Riftline",
+      "tagline": "Both armies charge the same missile. Hold more relays for the final three seconds to fire it at the enemy base.",
+      "date": "2026-12-26",
+      "model": {
+        "name": "GPT-6.3-Astra",
+        "id": "gpt-6.3-astra"
+      },
+      "reasoning_effort": "persistent",
+      "harness": "Codex, running in T3 Code",
+      "prompts": [
+        {
+          "text": "I want you to build me a game optimized for my iPhone Duo.  It should be inspired by command and conquer rivals but be single player (since not many people play multiplayer anymore and I still want to play something like it but it should be challenging).  Make sure that once it’s implemented you swarm a bunch of playtesters and then try to break it before you show it to me so that the first version I see is polished and fun.  Be roughly aware of the resources available on this machine and try not to bog down the host.",
+          "minutes": 81
+        },
+        {
+          "text": "This doesn’t look anything like rivals this looks like low budget slop",
+          "minutes": 92,
+          "result": "Rebuilt the battlefield with animated troops and vehicles, illustrated terrain, harvesting trucks and missile strikes. The stronger opponents now raid mines and counter early attacks."
+        },
+        {
+          "text": "𝗧𝗲𝘅𝘁\n- Delete all text the user can act without. Don't over-explain, especially with sublabels\n- Use words customers understand, with one term per concept on every surface. Don't leak codebase details or tech jargon into the UI.\n- Put helpful but secondary explanations in tooltips, not directly on the page as sublabels or walls of text\n- Show each fact once per page\n-  HTML inputs only need 1 label. Don't add a sublabel except when displaying an error code\n- Write plain, literal copy. No slogans, cute headings, or \"X, not Y\" phrasing.\n- Buttons name the exact action (\"Create X\", not \"Submit\").\n- No eyebrow labels, zero-padded numbering (\"01\", \"02\"), or all caps.\n- Never join words with separator characters (`word · word`, `a | b`). Use a layout that fits the content.\n\n𝗟𝗲𝘀𝘀 𝗨𝗜\n\n- Be as minimal as reasonably possible. A page shouldn't feel busy or overwhelm the user with text or busy UI\n- Delete low-value data: unnecessary counts or timestamps, KPI tiles, and share bars, unless the user can act on them.\n- Use the fewest borders possible, and never nest them.\n- Never use a colored left border as an accent.\n- Use a badge only for an exception the user must notice, never for the default case or plain metadata.\n- Use color only for meaning.\n- No glows, gradients, pulsing dots, or decorative icons.\n- Never use `IconSparkles`. Pick an icon that matches the meaning.\n- Hide a section that doesn't apply. Show an empty state with a CTA only when the user can add the missing data.\n\n𝗟𝗮𝘆𝗼𝘂𝘁\n- Use the proximity principle in all designs: related items sit close together, and larger gaps between groups give the page visual breaks.\n- Put each control next to the thing it changes.\n- Keep the main content above the fold on a 14-inch laptop, and check narrow widths.\n- Give each view one dominant element.\n- Use the shared page container. Inside it, use the available width before wrapping or truncating, and don't add extra max widths to text.\n- Align items exactly, and give sibling controls the same size.\n- No layout shift: reserve space for loading, hover, and selected states, and never change font weight on selection.\n\n𝗕𝗲𝗵𝗮𝘃𝗶𝗼𝗿\n- Make the full row clickable, with a cue that is visible before hover.\n- Show a summary first, and cap long lists with \"Show more\".\n- Use one skeleton that matches the final layout. Never chain skeletons or flash an empty state while loading.\n- Use one filled primary button per view.\n- Never nest modals. Find or propose a different mechanism.\n- Keep tabs and filters in the URL so views are shareable and survive a refresh.\n\n𝗖𝗼𝗻𝘀𝗶𝘀𝘁𝗲𝗻𝗰𝘆\n- Reuse the existing component, and apply each change to all sibling pages.\n- Keep pages simple but not bland, with one strong visual anchor.\n- Show logos instead of words whenever possible for brands, dependencies, and integrations.\n- Use monospace only for literal machine text (code, commands, IDs) and the existing button and badge themes. Dropdown and menu options use the body font.\n- Draw charts with straight lines and square marks. Always show isolated points.",
+          "minutes": 77,
+          "result": "Simplified menus and battle controls. Moved rule details into tooltips and kept controls clear of the fold in both orientations."
+        }
+      ],
+      "play": "Riftline.html",
+      "cover": "cover.png",
+      "cover_alt": "Blue and red vehicles fight over three relays on a frozen lake as a missile hits the red base.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Drag a card onto the field, or select it and then a destination. Select a blue unit to move it or send it after an enemy."
+        },
+        {
+          "input": "Keyboard",
+          "how": "Use 1–6 for units or Q for support, then A, B or C for a relay. Press P to pause."
+        }
+      ],
+      "built": [
+        "A single-player strategy game with nine campaign missions, 27 stars, a daily challenge and four skirmish difficulties. Two missile hits destroy a base.",
+        "Send a Rover to collect crystals, block the enemy mine or rush a contested relay. Each unit away from the fight takes one of your five slots.",
+        "Play on the cover screen or open the phone to put the battlefield and controls on separate halves. Battles save in the browser."
+      ],
+      "checked": [
+        "AI playtesters tried early raids, interrupted battles and narrow layouts. Automated touch runs earned all 27 stars in Chromium and WebKit.",
+        "All 53 automated tests passed. Another 5,000 simulated battles finished without stalling, including 4,899 checkpoint restores.",
+        "Tested offline play in the installable version, listened to recorded game audio and checked that progress survived a reload."
+      ],
+      "unchecked": [
+        "No physical iPhone Duo was available. Fold positions and touch input were simulated. Battery life and heat on the device remain unmeasured.",
+        "Human players have yet to test the difficulty."
+      ],
+      "dir": "experiments/013-riftline"
     }
   ]
 };
