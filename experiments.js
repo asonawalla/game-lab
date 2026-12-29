@@ -678,6 +678,62 @@ window.GAME_LAB = {
         "Human players have yet to test the difficulty."
       ],
       "dir": "experiments/013-riftline"
+    },
+    {
+      "id": "014-sinking-island",
+      "title": "Sinking Island",
+      "tagline": "Move a sheep and sink a square. Strand all three rams before they strand you.",
+      "date": "2026-12-27",
+      "model": {
+        "name": "Claude Opus 5.6",
+        "id": "claude-opus-5-6"
+      },
+      "reasoning_effort": "max",
+      "harness": "Claude Code, running in T3 Code",
+      "prompts": [
+        {
+          "text": "Give me some inspiration for fun strategy games for iphone duo that should be playable in under 10 minutes",
+          "minutes": 6
+        },
+        {
+          "text": "I don't want anything gimmecky opening and closing the phone I just want something that works well on the sized touchscreen we have available",
+          "minutes": 2,
+          "result": "The second set of ideas used the extra room for a board and touch controls. Sinking Island was the fifth idea."
+        },
+        {
+          "text": "5. **Sinking Island** (two players or computer, ~7 min at most): You each have three pieces on a 7×7 board. Every turn you move one, then sink an empty square for good, and you win by stranding your rival. The shrinking board caps it at 43 turns. It's close to the board game Amazons.\n\nLet's build this one here, please proceed and check your work via playtests so that the version ready for me is high quality.",
+          "minutes": 1130,
+          "result": "Built the game and changed one rule after playtesting. You can sink only a square the animal could reach from where it landed."
+        }
+      ],
+      "play": "index.html",
+      "cover": "cover.png",
+      "cover_alt": "In the top left, a sheep and a ram have one free square between them. White arrows mark six red squares another sheep can sink.",
+      "controls": [
+        {
+          "input": "Touch or mouse",
+          "how": "Select an animal and then a flower, or drag the animal there. Choose a red square to sink it. Select a rival to see where it can move."
+        },
+        {
+          "input": "Keyboard",
+          "how": "Tab to the board. Use the arrow keys to move the cursor and Enter or Space to choose a square. Esc backs up one step."
+        }
+      ],
+      "built": [
+        "Three sheep face three rams on a 7×7 island. Move any distance in a straight line, including diagonally. Water and animals block the way. You can even sink the square you just left.",
+        "Play against the computer at four levels or share a screen with a friend, side by side or across the table. Each animal grows more anxious as it runs out of grass. The number beside it counts the free squares around it.",
+        "A game lasts at most 43 turns. Once the flocks are cut off from each other, the game can count the moves left on each side and offer to play out the ending. Progress saves in the browser after each turn."
+      ],
+      "checked": [
+        "In early computer matches, the first player won 93% of 54 games when any empty square could sink. With the straight-line rule, the first player won 53% of 219 games.",
+        "AI playtesters played full games by touch. Most took four to seven minutes. There is no timer, and one game lasted 13 minutes.",
+        "The rules and computer player passed 307,138 checks. Chromium and WebKit each passed 200 touch tests and 448 layout checks across 28 screen sizes."
+      ],
+      "unchecked": [
+        "Touch and screen sizes were simulated. The game was not tried on a physical iPhone Duo or in the Safari app.",
+        "No human playtest measured the difficulty or pace. The model never heard the sound effects."
+      ],
+      "dir": "experiments/014-sinking-island"
     }
   ]
 };

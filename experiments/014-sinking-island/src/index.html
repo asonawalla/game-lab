@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sinking Island</title>
+<meta name="claude:search" content="Sinking Island is a turn-based strategy board game for one player against the computer or two players on one screen. Each turn you move one of three sheep in a straight line, then sink a square of the island for good; trap the rival flock so none of them can move. Illustrated green island in a teal sea, white sheep against black rams, sized for touch on phones and foldables. Similar to the board game Amazons.">
+<meta name="theme-color" content="#0f6a80">
+<style>/*FONTS*/</style>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+
+<main class="game" id="game" data-phase="wait" data-mode="cpu" data-turn="0">
+  <div class="board" id="board" role="group" aria-label="Island, 7 by 7 squares"></div>
+  <div class="shore a" aria-hidden="true"><i class="wash"></i><i class="sand"></i></div>
+  <div class="shore b" aria-hidden="true"><i class="wash"></i><i class="sand"></i></div>
+  <section class="panel" aria-label="Game">
+    <header class="bar">
+      <h1>Sinking Island</h1>
+      <button id="help" aria-label="How to play"></button>
+      <button id="sound" aria-label="Sound" aria-pressed="true"></button>
+    </header>
+    <div class="card done" id="card" aria-hidden="true"></div>
+    <div class="turn" id="turn"><div class="who" id="who"></div><div class="say"><h2 id="head">Your move</h2><p id="line"></p></div></div>
+    <div class="flocks live" id="flocks"></div>
+    <div class="stats done" id="stats"></div>
+    <div class="foot">
+      <div class="tools live"><button id="undo"></button><button id="hint"></button><button id="skip" hidden></button><button id="fresh"></button></div>
+      <div class="big done"><button id="back">Undo</button><button id="change">Change level</button><button class="go" id="again">Play again</button></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-new" aria-labelledby="new-h">
+  <form method="dialog" id="f-new">
+    <h2 id="new-h" tabindex="-1" autofocus>New game</h2>
+    <fieldset class="seg"><legend class="sr">Who plays</legend>
+      <label><input type="radio" name="mode" value="cpu" id="m-cpu"><span>Against the computer</span></label>
+      <label><input type="radio" name="mode" value="two" id="m-two"><span>Two players</span></label>
+    </fieldset>
+    <fieldset class="levels only-cpu" id="levels"><legend>Level</legend></fieldset>
+    <fieldset class="seg"><legend>Who starts</legend>
+      <label><input type="radio" name="first" value="0" id="s-0"><span><b id="s-0-t">You</b></span></label>
+      <label><input type="radio" name="first" value="1" id="s-1"><span><b id="s-1-t">Computer</b></span></label>
+    </fieldset>
+    <fieldset class="seg only-two"><legend>Where you sit</legend>
+      <label><input type="radio" name="seat" value="side" id="t-side"><span>Side by side</span></label>
+      <label><input type="radio" name="seat" value="across" id="t-across"><span>Across the table</span></label>
+    </fieldset>
+    <fieldset class="seg" id="tally" hidden><legend id="tally-t">Score so far</legend>
+      <label><input type="radio" name="tally" value="on" id="k-on"><span>Keep counting</span></label>
+      <label><input type="radio" name="tally" value="off" id="k-off"><span>Start from 0</span></label>
+    </fieldset>
+    <div class="acts"><button class="go" value="go" id="start">Start</button><button value="no" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-help" aria-labelledby="help-h">
+  <form method="dialog">
+    <h2 id="help-h" tabindex="-1" autofocus>How to play</h2>
+    <ol class="steps">
+      <li><div class="scene" id="scene-1"></div><p><b>Move</b> one of your animals any distance in a straight line, diagonals too. Water and animals block the way.</p></li>
+      <li><div class="scene" id="scene-2"></div><p><b>Sink</b> one square in a straight line from that animal, nothing in between. Sunk squares never return.</p></li>
+      <li><div class="scene" id="scene-3"></div><p><b>Trap</b> all three rivals. If they cannot move on their turn, you win. If you cannot move on yours, you lose.</p></li>
+    </ol>
+    <div class="tips">
+      <p><b>Numbers</b> are the free squares around an animal. At 0 it is stuck until a neighbour moves. Marks tell animals apart. Tap a rival to see its moves.</p>
+      <p><b>Cut off</b> means the flocks can no longer reach each other. Whoever has more turns left wins.</p>
+    </div>
+    <div class="acts"><button class="go" value="ok" id="got-it">Got it</button></div>
+  </form>
+</dialog>
+<p class="sr" id="live" aria-live="polite"></p>
+
+<script id="engine">/*ENGINE*/</script>
+<script>/*ART*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

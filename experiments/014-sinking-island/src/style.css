@@ -1,0 +1,512 @@
+/* One square is --s. Everything on the board hangs off it, so opening, closing or turning the phone just rescales. */
+:root{
+  color-scheme:light;
+  --deep:#0f6a80; --deep-line:#1b7b90; --bank:#1f8a9b; --sea-shade:#0c5c71; --press:#0a4c5e; --ghost:#46a9b0; --ghost-line:#74c6c4;
+  --foam:#8fdad0; --foam-hi:#f2fbef;
+  --grass-a:#abca46; --grass-b:#8fb033; --grass-hi:#d6e97e; --grass-lip:#6b8d27; --blade:#76972a;
+  --sun-a:#ffe968; --sun-b:#fadb4a; --sun-hi:#fff8c4; --sun-lip:#c39a22;
+  --earth:#c58a50; --earth-hi:#dba76c; --earth-lo:#94592f; --earth-wet:#6d3f2a;
+  --coral:#c8351a; --sand:#efd8a4; --sand-lo:#d9b775; --sand-ink:#5c4426; --paper:#fff6dc; --paper-lo:#f1e2b8; --ink:#2c2630;
+  --display:"Londrina Solid","Chalkboard SE","Arial Rounded MT Bold",system-ui,sans-serif;
+  --text:"Gabarito","Avenir Next Rounded","Avenir Next",system-ui,sans-serif;
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;margin:0;min-width:0;touch-action:pan-x pan-y}      /* no zooming: two thumbs that slide apart would push half the game off the screen. Safari forgets this at every box that scrolls, so each element says it */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--deep);color:var(--ink);font:500 16px/1.3 var(--text);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+svg{display:block;overflow:visible}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+
+/* ---------- layers: sea, beach, island, words ---------- */
+.game{position:fixed;inset:0;display:grid;overflow:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)}
+.board{position:relative;width:calc(var(--s)*7);height:calc(var(--s)*7);touch-action:none}
+.sea{position:absolute;left:calc(var(--s)*-1);top:calc(var(--s)*-1);width:calc(var(--s)*9);height:calc(var(--s)*9);pointer-events:none}
+.shore{position:relative;z-index:1;pointer-events:none}
+.shore i{position:absolute;inset:0;background-repeat:repeat-y}
+.shore .sand::after{content:"";position:absolute;inset:0;background:var(--speck)}
+.layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.layer+.layer{transform:translateZ(0)}
+.panel{position:relative;z-index:3;display:flex;flex-direction:column;min-height:0}
+
+/* ---------- board ---------- */
+.cell{position:absolute;left:0;top:0;width:calc(100%/7);height:calc(100%/7);transform:translate(calc(var(--c)*100%),calc(var(--r)*100%))}
+.cell>svg,.cell>i>svg{position:absolute;inset:0;width:100%;height:100%}
+.cell>i{position:absolute;inset:0}
+.tile{--top:var(--grass-a);--hi:var(--grass-hi);--lip:var(--grass-lip);--tuft:var(--blade)}
+.tile.alt{--top:var(--grass-b)}
+.tile .pit,.tile .edge{display:none}
+.tile.sun{--top:var(--sun-a);--hi:var(--sun-hi);--lip:var(--sun-lip);--tuft:var(--sun-lip)}
+.tile.sun.alt{--top:var(--sun-b)}
+.tile.doomed{--top:#dc4329;--hi:#f2866b;--lip:#8f2210;--tuft:#a82a13}
+.tile.doomed.alt{--top:#d03b22}
+.tile.doomed .pit{display:block;fill:#0b4c5e}
+.tile.doomed .edge{display:block;fill:#8a1f0e}
+.tile.doomed .slab{transform-box:view-box;transform-origin:50% 50%;transform:scale(.89)}
+.tile.going{--split-hi:var(--grass-hi)}
+.dip{clip-path:inset(-60% -30% -27% -30%)}
+.dip>i,.dip svg{position:absolute;inset:0;width:100%;height:100%}
+.dip>i{transform-origin:50% 60%}
+.dip .wet{opacity:0}
+.board .mark.go>svg,.board .mark.sink>svg{animation:pop .22s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i,0)*18ms)}
+.mark.sink>svg{scale:.89}
+@keyframes pop{from{transform:scale(.5)}}
+.tip-n{z-index:4;pointer-events:none}
+.tip-n>svg{animation:pop .22s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i,0)*110ms)}
+.tip-n.on-sheep>svg{transform:translate(-31%,-30%) scale(.74)}
+.tip-n.on-sheep.left>svg{transform:translate(31%,-30%) scale(.74)}
+.tip-n.on-sheep.low>svg{transform:translate(27%,24%) scale(.74)}
+.tip-n.on-sheep.low.left>svg{transform:translate(-27%,24%) scale(.74)}
+.board:has(.tip-n:not([hidden])) .tag{display:none}      /* one set of numbers at a time */
+.hit{pointer-events:auto;cursor:default;touch-action:none;-webkit-tap-highlight-color:transparent}
+.hit.can{cursor:pointer}
+.aim{z-index:4;pointer-events:none}
+.hit:focus-visible{outline:4px solid #fff;outline-offset:-7px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 9px var(--ink);border-radius:18px;z-index:3}
+.touch :focus-visible,.touch :focus-visible+span{outline:0}.touch .hit:focus-visible{box-shadow:none}
+
+.man{z-index:var(--z,0)}
+.man .lift{transform-origin:50% 90%;transition:transform .14s}
+.man .ring,.man .pad{opacity:0}
+.man.last .pad,.man.picked .ring{opacity:1}
+.man.picked .pad{opacity:0}
+.man.picked .lift{transform:translateY(-9%)}
+.man.no>i{opacity:.4}
+.man.held{z-index:20}
+.layer:has(.held){z-index:4}
+.man.held .lift{transform:translateY(-24%) scale(1.12)}
+.man.held .cast{opacity:.55;transform:scale(1.08)}
+.fx{z-index:6}
+.fx>*{position:absolute;left:0;top:0}
+
+/* ---------- words and buttons on the beach ---------- */
+.bar{display:flex;align-items:center;gap:9px}
+h1{flex:1;font:400 21px/1 var(--display);letter-spacing:.01em;color:#8a6430}
+.bar button,.tools button,.big button{color:var(--paper);background:var(--deep);box-shadow:0 4px 0 var(--press);transition:transform .06s,box-shadow .06s}
+.bar button{width:44px;height:41px;margin-bottom:3px;display:grid;place-items:center;border-radius:14px}
+.bar button:active,.tools button:not([disabled]):active,.big button:active,.acts button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--press)}
+.bar svg{width:22px;height:22px}
+.turn{display:flex}
+.who{flex:none}
+.turn h2{font:900 44px/.95 var(--display);letter-spacing:.005em;text-wrap:balance}
+.turn p{font-size:17px;line-height:1.25;color:var(--sand-ink);text-wrap:balance}
+.flock{--p:58px}
+.flock h3{display:flex;align-items:center;gap:7px;font:500 15px/1.15 var(--text);color:var(--sand-ink)}
+.flock h3::before{content:"";width:9px;height:9px;border-radius:50%;background:transparent;flex:none;order:2}
+.short{display:none}
+.flock.on h3{color:var(--ink);font-weight:700}
+.flock.on h3::before{background:var(--coral)}
+.flock .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 3px;border-radius:16px 18px 15px 17px;background:#c6d085;box-shadow:0 4px 0 #97a552,0 11px 0 #c9a071}
+.flock.on .row{background:var(--grass-a);box-shadow:inset 0 3px 0 var(--grass-hi),0 4px 0 var(--grass-lip),0 11px 0 var(--earth-lo)}
+.one{position:relative;display:grid;justify-items:center;padding:5px 0 6px}
+.mini{position:relative;width:var(--p);height:var(--p)}
+.mini>i,.mini>i>svg{position:absolute;inset:0;width:100%;height:100%}
+.mini .cast{opacity:.7}
+.room{font:400 19px/1.1 var(--display);white-space:pre}
+.room b{font-weight:400}
+.room i{font-style:normal}
+.low .room{background:var(--coral);color:#fff;border-radius:9px;padding:0 9px 1px;margin-bottom:-1px}
+.foot{display:grid}
+.tools{display:grid;gap:12px 9px;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:4px}
+.tools button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 4px;border-radius:14px 16px 15px 17px;font-size:17px;white-space:nowrap}
+.tools #fresh{grid-column:1/-1}
+.tools br{display:block}
+.tools svg{width:20px;height:20px;flex:none}
+.tools button:is([disabled],[aria-disabled=true]){color:#5e7f7b;background:#d3c998;box-shadow:0 4px 0 #bba872;cursor:default}
+/* once the flocks are cut off, Skip stands exactly where Hint was, so Undo and New game never move from under a finger. Two players have no hint: where there are two rows, the
+   second one is kept free for Skip, and Play again comes there later; where there is one, New game is wider until Skip comes */
+.tools #skip{font-size:15px;line-height:1.02;text-align:left}
+.tools:where(.two){grid-template:auto 46px/minmax(0,1fr) minmax(0,1.6fr)}
+.tools:where(.two) #fresh{grid-area:1/2}
+.tools:where(.two) #skip{grid-area:2/1/auto/-1}
+.tools:where(.two) br{display:none}
+.tools #skip:not([disabled]),.big .go{background:var(--sun-a);color:var(--ink);box-shadow:0 5px 0 var(--sun-lip)}
+.tools #skip:not([disabled]):active,.big .go:active,.acts .go:active{box-shadow:0 2px 0 var(--sun-lip)}
+.game:not([data-phase=over]) .done,.game[data-phase=over] .live{display:none}
+.stats{display:flex;gap:20px;font-size:15px;line-height:1.2;color:var(--sand-ink)}
+.stats b{display:block;font:400 28px/1 var(--display);color:var(--ink)}
+.big{display:grid;gap:13px 9px;padding-bottom:5px}
+.big button,.acts button{min-height:50px;padding:0 12px;border-radius:16px 18px 17px 19px;font:400 22px/1 var(--display);letter-spacing:.01em}
+.card{position:relative;overflow:hidden;border-radius:18px 20px 17px 21px;border:5px solid var(--paper);background:var(--bank);box-shadow:0 5px 0 var(--sand-lo)}
+.card>div{position:absolute;left:50%;top:50%;width:calc(var(--s)*5);height:calc(var(--s)*3);margin:calc(var(--s)*-1.93) 0 0 calc(var(--s)*-2.5)}
+.card .cell,.scene .cell{width:var(--s);height:var(--s)}
+.card .joy .lift{animation:hop .62s cubic-bezier(.3,.6,.5,1) var(--d,0s) 12 alternate}
+@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-16%)}}
+
+/* the result bounces in; a defeat just appears */
+.game[data-phase=over][data-won="1"] .turn h2{animation:hurray .5s cubic-bezier(.3,1.7,.5,1);transform-origin:20% 80%}
+@keyframes hurray{from{transform:scale(.55)}}
+
+/* two players facing each other: whatever belongs to the far player turns round to face them */
+.game[data-across="1"] .turn{animation:face-white .3s}
+.game[data-across="1"][data-turn="1"] .turn{animation:face-black .3s}
+.game[data-across="1"][data-turn="1"] :is(.turn,.card),.game[data-across="1"] .flock.dark,.game[data-across="1"] .board .man[data-side="1"]>i,.game[data-across="1"][data-turn="1"] .mark.sink>svg,.game[data-across="1"][data-turn="1"]~#d-help{rotate:180deg}
+.game[data-across="1"] .room .six{text-decoration:underline;text-decoration-thickness:.09em;text-underline-offset:.08em}
+@keyframes face-white{from{opacity:0}}
+@keyframes face-black{from{opacity:0}}
+
+/* ---------- dialogs: a slab of the island ---------- */
+dialog{margin:auto;border:0;padding:0;width:min(430px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;color:var(--ink);background:var(--paper);border-radius:26px 30px 28px 32px;box-shadow:inset 0 9px 0 var(--grass-a)}
+dialog::backdrop{background:#08323fcc}
+dialog form{--x:22px;--y:22px;padding:26px var(--x) var(--y);display:grid;gap:16px}
+dialog h2{font:900 34px/1 var(--display);outline:0}
+fieldset{border:0;padding:0}
+legend{padding:0 0 6px;font-size:15px;color:#6b5a3a}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.seg legend{grid-column:1/-1}
+.seg label,.levels label{position:relative;display:block}
+.seg input,.levels input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+.seg span,.levels span{display:flex;align-items:center;justify-content:center;gap:8px;height:calc(100% - 4px);min-height:46px;padding:5px 12px;border-radius:15px 17px 16px 18px;background:var(--paper-lo);box-shadow:0 4px 0 #dcc996;text-align:center;font-size:16px;line-height:1.15}
+.seg b{font-weight:500}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.levels legend{grid-column:1/-1}
+.levels span{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 4px;align-content:start;justify-content:stretch;text-align:left;padding:6px 7px 8px 12px}
+.levels b{grid-area:1/1;font:400 21px/1.05 var(--display)}
+.levels small,.levels em{grid-column:1;font-size:13.5px;line-height:1.2;color:#5d4e33;font-style:normal}
+.levels em{grid-column:1/-1;font-weight:600;color:var(--ink)}
+.levels em:empty{display:none}
+.face{display:block;flex:none}
+.face svg{width:100%;height:100%}
+.levels .face svg{overflow:hidden}
+.levels .face{grid-area:1/2/3/3;width:59px;height:42px;border-radius:12px 14px 11px 13px;background:var(--bank);overflow:hidden}
+.seg .face{width:40px;height:36px}
+input:checked+span{background:var(--grass-a);box-shadow:inset 0 0 0 3px var(--grass-lip),0 4px 0 var(--grass-lip)}
+.levels input:checked+span small{color:#2f3a0c}
+.acts{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:2px;padding-bottom:5px}
+.acts button{background:var(--paper-lo);box-shadow:0 5px 0 #d8c590}
+.acts button:active{box-shadow:0 2px 0 #d8c590}
+.acts .go{background:var(--sun-a);box-shadow:0 5px 0 var(--sun-lip)}
+.acts button:only-child{grid-column:1/-1}
+.game[data-new=two]~#d-new .only-cpu,.game[data-new=cpu]~#d-new .only-two{display:none}
+
+#d-help{width:min(760px,calc(100vw - 28px))}
+#d-help::before{content:"";display:block;position:sticky;top:0;z-index:8;height:9px;margin-bottom:-9px;background:var(--grass-a);pointer-events:none}      /* the turf stays on top when the rules scroll */
+#d-help .acts{position:sticky;bottom:0;z-index:7;margin:-6px calc(var(--x)*-1) calc(var(--y)*-1);padding:12px var(--x) calc(var(--y) + 5px);background:linear-gradient(#fff6dc00,var(--paper) 11px)}      /* always in reach, even where the rules are longer than the screen */
+#d-help .acts::before{content:"";position:absolute;left:50%;top:-17px;width:13px;height:13px;margin-left:-8px;border:solid var(--deep);border-width:0 4px 4px 0;border-radius:3px;rotate:45deg;opacity:0;transition:opacity .15s}
+#d-help.more .acts::before{opacity:1}
+#d-help.more .acts::after{content:"";position:absolute;left:50%;top:-36px;width:96px;height:44px;margin-left:-48px}      /* room for a finger on the arrow */
+#d-help.more .acts{background:var(--paper);box-shadow:0 -26px 18px -6px var(--paper)}
+.steps{list-style:none;padding:0;display:grid;gap:14px 20px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.steps li{display:grid;gap:12px;align-content:start}
+.steps p{font-size:16px;line-height:1.3}
+.steps b,.tips b{font:400 20px/1 var(--display)}
+.scene .mark>svg{animation:none!important}
+.scene{--s:min(56px,calc((min(760px,100vw - 28px) - 44px - 40px)/3/4 - 4px));position:relative;height:calc(var(--s)*3 + 40px);border-radius:18px 20px 19px 21px;background:var(--bank);overflow:hidden}
+.scene>div{position:absolute;left:50%;top:14px;width:calc(var(--s)*4);height:calc(var(--s)*3);margin-left:calc(var(--s)*-2)}
+.tips{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;font-size:15px;line-height:1.3;color:#5d4e33}
+.tips b{font-size:18px;color:var(--ink)}
+
+/* ---------- landscape: board left, beach right. The beach asks its own size which arrangement fits ---------- */
+@media (orientation:landscape){
+  .game{--s:round(down,min((100dvh - var(--st) - var(--sb))/7.58,(100vw - var(--sl) - var(--sr) - 232px)/7.4,124px),1px);
+    grid-template-columns:calc(var(--s)*7.4) minmax(0,400px);justify-content:center;align-content:center;grid-template-rows:minmax(0,calc(var(--s)*7.58))}
+  .board{grid-area:1/1;margin:calc(var(--s)*.2) 0 0 calc(var(--s)*.2)}
+  .shore{--x:100vw - var(--sl) - var(--sr);position:absolute;inset:0 0 0 calc(var(--sl) + var(--s)*7.34 + max(0px,(var(--x) - var(--s)*7.4 - 400px)/2))}
+  .shore i{background-size:48px 300px}
+  .shore .wash{background-image:var(--wash-v)}
+  .shore .sand{left:0;background:var(--sand-v) 0 0/48px 300px repeat-y,linear-gradient(90deg,transparent 47px,var(--sand) 47px)}
+  .shore .sand::after{left:52px}
+  .shore.b{display:none}
+  .panel{grid-area:1/2;container:beach/size;margin:max(10px,1.8dvh) clamp(10px,1.7vw,24px) max(10px,1.8dvh) clamp(44px,5.4vw,50px);justify-content:space-between}
+  .turn{flex-direction:column;align-items:flex-start;gap:7px}
+  .who{width:min(38cqw,15.5cqh);aspect-ratio:1/.92}
+  .turn h2{font-size:clamp(30px,min(17.2cqw,7.6cqh),58px)}
+  .turn p{margin-top:5px;min-height:2.5em}
+  .flocks{display:grid;gap:clamp(20px,3.6cqh,30px);padding-bottom:11px}
+  .game[data-across="1"] .flocks{gap:max(11px,3.6cqh - 10px);padding-top:10px}      /* turned round, the far flock's cliff points up at the words */
+  .flock{--p:min(25cqw,9.4cqh,84px)}
+  .flock h3{margin-bottom:6px}
+  .card{--s:min(17.8cqw,9.6cqh);height:calc(var(--s)*3.05 + 10px)}
+  [data-phase=over] .who{display:none}
+  [data-phase=over] .turn p{min-height:0}
+  .game[data-phase=over] .turn h2{font-size:clamp(34px,min(20cqw,9.4cqh),70px)}
+  .big{grid-template-columns:1fr 1.5fr}.big .go{grid-column:1/-1}
+}
+/* roomy but short: sheep and headline side by side */
+@container beach (min-height:590.1px) and (max-height:625px) and (min-width:268px){
+  .turn{flex-direction:row;align-items:center;gap:10px}
+  .who{width:26cqw}
+  .turn h2{font-size:clamp(28px,11.3cqw,56px)}
+  .turn p{font-size:16px}
+  .flock{--p:min(22cqw,11.4cqh,84px)}
+}
+@container beach (max-height:590px) and (min-width:290px){
+  .turn{flex-direction:row;align-items:center;gap:16px}
+  .who{width:min(29cqw,20cqh)}
+  .turn h2{font-size:clamp(32px,min(11.3cqw,9.4cqh),56px)}
+  .flock{--p:min(22cqw,11.4cqh,84px)}
+}
+@container beach (max-height:545px) and (min-width:290px){
+  .who{width:min(26cqw,16.5cqh)}
+  .turn h2{font-size:clamp(32px,min(11.3cqw,8.6cqh),56px)}
+  .turn p{margin-top:3px;line-height:1.2;min-height:2.4em}
+  .flock{--p:min(22cqw,11cqh)}
+  .flocks{gap:22px}
+  /* the buttons share one row, which leaves air for the rest */
+  .tools{grid-template:none/1fr 1.12fr 1.3fr}
+  .tools :is(#fresh,#skip){grid-area:auto}.tools br{display:block}.tools.alone #fresh{grid-column:2/-1}
+  .tools button{font-size:16px;gap:6px}
+  .big{grid-template-columns:.7fr 1.3fr 1.2fr}.big .go{grid-column:auto}.big button{font-size:20px;padding:0 5px}
+}
+/* narrow and short: the sheep takes the title's place */
+@container beach (max-height:590px) and (max-width:289.9px){
+  h1{position:absolute;opacity:0;pointer-events:none}
+  .bar{justify-content:flex-end}
+  .turn{gap:0;margin-top:2px}
+  .who{position:absolute;left:-4px;top:-5px;width:58px}
+  .turn h2{font-size:clamp(26px,min(15.2cqw,8cqh),40px)}
+  .turn p{font-size:15px;line-height:1.2;margin-top:2px;min-height:2.4em}
+  .flocks{gap:17px;padding-bottom:8px}
+  .flock{--p:min(25cqw,9.6cqh)}
+  .flock h3{font-size:14px;margin-bottom:4px}
+  .flock .row,.flock.on .row{box-shadow:0 3px 0 var(--grass-lip),0 8px 0 var(--earth-lo)}
+  .flock:not(.on) .row{box-shadow:0 3px 0 #97a552,0 8px 0 #c9a071}
+  .one{padding:2px 0 3px}
+  .room{font-size:16px}
+  .low .room{padding:0 5px 1px;border-radius:8px}
+  .game[data-across="1"] .who{display:none}
+  .tools{gap:10px 7px}
+  .tools button{min-height:42px;padding:0 5px;font-size:15px;gap:5px}
+  .tools #skip{font-size:14px}
+  .tools svg{width:17px;height:17px}
+  .stats{gap:12px;font-size:13px}.stats b{font-size:21px}
+  .big{gap:10px}.big button{min-height:43px;font-size:20px}
+}
+@container beach (min-height:345.1px) and (max-height:415px) and (max-width:289.9px){
+  .tools,.big{grid-template:none/1fr 1fr 1.45fr;gap:7px}
+  .tools :is(#fresh,#skip){grid-area:auto}.tools br{display:block}.tools.alone #fresh{grid-column:2/-1}
+  .tools button{font-size:14px}
+  .tools svg{display:none}
+  .big{grid-template-columns:.7fr 1.25fr 1.1fr}.big .go{grid-column:auto}.big button{font-size:16px;padding:0 3px}
+}
+/* very short: everything lies down in rows */
+@container beach ((max-height:470px) and (min-width:290px)) or (max-height:345px){
+  h1{position:absolute;opacity:0;pointer-events:none}
+  .bar{position:absolute;right:0;top:0}
+  .turn{flex-direction:row;align-items:center;gap:8px;margin:0 104px 0 0;min-height:62px}
+  .who{position:static;width:min(54px,16cqw)}
+  .turn h2{font-size:27px}
+  .turn p{font-size:14px;line-height:1.15;margin-top:2px;min-height:2.3em}
+  .flocks{grid-template-columns:1fr 1fr;gap:12px;padding-bottom:9px}
+  .flock{--p:min(14cqw,17cqh,60px)}
+  .flock.dark{order:2}
+  .flock h3{font-size:14px;margin-bottom:4px}
+  .one{padding:2px 0 3px}
+  .room{font-size:16px}.room .word{display:none}
+  .tools,.big{grid-template:none/1fr 1fr 1.3fr;gap:8px}
+  .tools :is(#fresh,#skip){grid-area:auto}.tools br{display:block}.tools.alone #fresh{grid-column:2/-1}
+  .tools button{min-height:42px;padding:0 4px;font-size:15px;gap:5px}
+  .tools svg{width:17px;height:17px}
+  .tools #skip{font-size:14px}
+  .big{grid-template-columns:.7fr 1.3fr 1.2fr}.big .go{grid-column:auto}.big button{min-height:43px;font-size:19px;padding:0 5px}
+  .stats{font-size:14px}.stats b{font-size:24px}
+  .card{display:none}
+  [data-phase=over] .who{display:block}
+}
+@container beach ((max-height:470px) and (min-width:290px) and (max-width:330px)) or ((max-height:345px) and (max-width:330px)){
+  .tools svg,.game:not([data-phase=over]) .who{display:none}
+}
+/* slim and short, the closed phone on its side in Safari: the round buttons stand at the edge beside the words, each flock beside its name, the other buttons in two rows */
+@container beach (max-width:229.9px) and (max-height:430px){
+  .bar{flex-direction:column;gap:7px}
+  .bar button{width:40px;height:38px}
+  .turn{display:block;margin:0 47px 0 0;min-height:89px}
+  .turn .who{display:none}
+  .turn h2{font-size:min(24px,12.6cqw);line-height:1.1;margin-top:3px;white-space:nowrap}
+  .turn p{font-size:14px;line-height:1.15;margin-top:3px;min-height:0}
+  .flocks{grid-template-columns:1fr;gap:15px;padding-bottom:8px}
+  .flock,.flock.dark{--p:32px;order:0;display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:5px}
+  .flock h3{display:grid;justify-items:center;gap:3px;margin:0;font-size:13px;line-height:1}
+  .long{display:none}.short{display:block}
+  .flock .row{border-radius:12px 14px 11px 13px}
+  .one{padding:1px 0 2px}
+  .room,.low .room{position:absolute;right:0;bottom:1px;min-width:18px;height:18px;margin:0;padding:0 3px;border-radius:9px;text-align:center;font-size:15px;line-height:17px;background:var(--paper)}
+  .low .room{background:var(--coral)}
+  .tools{grid-template-columns:1fr 1fr;gap:10px 7px}
+  .tools #fresh{grid-column:1/-1}
+  .tools.two{grid-template:auto 38px/1fr 1.6fr}
+  .tools.two #fresh{grid-area:1/2}
+  .tools.two #skip{grid-area:2/1/auto/-1}
+  .tools.two br{display:none}
+  .tools button{min-height:38px;font-size:15px}
+  .tools svg{display:block}
+  .stats{gap:10px;font-size:13px}.stats b{font-size:22px}
+  .big{grid-template-columns:1fr 1.6fr;gap:10px 7px}.big .go{grid-column:1/-1}.big button{min-height:40px;font-size:18px}
+  .card{display:none}
+}
+@container beach (max-width:229.9px) and (max-height:310px){
+  .flocks{gap:12px}
+}
+
+/* ---------- portrait: the headline's beach on top, both flocks and the buttons on the beach below ---------- */
+@media (orientation:portrait){
+  .game{--w:min(100vw - var(--sl) - var(--sr),max(var(--s)*7.26,470px));--s:round(down,min((100vw - var(--sl) - var(--sr))/7.26,(100dvh - var(--st) - var(--sb) - 214px)/7.62,124px),1px);
+    grid-template:minmax(0,1fr) calc(var(--s)*7.62) auto auto minmax(0,.14fr) / minmax(0,1fr)}
+  .board{grid-area:2/1;justify-self:center;margin-top:calc(var(--s)*.21)}
+  .shore.a{grid-area:1/1;scale:1 -1;margin:calc(var(--st)*-1) calc(var(--sr)*-1) -11px calc(var(--sl)*-1)}
+  .shore.b{grid-area:3/1/-1/1;margin:-17px calc(var(--sr)*-1) calc(var(--sb)*-1) calc(var(--sl)*-1)}
+  .shore i{background-repeat:repeat-x;background-size:225px 36px}
+  .shore .wash{background-image:var(--wash-h)}
+  .shore .sand{background:var(--sand-h) 0 0/225px 36px repeat-x,linear-gradient(180deg,transparent 35px,var(--sand) 35px)}
+  .shore .sand::after{top:40px}
+  .panel,.foot{display:contents}
+  .bar,.flocks,.stats,.tools,.big{position:relative;z-index:3;width:var(--w);justify-self:center}
+  .bar{grid-area:1/1;align-self:center;pointer-events:none;margin-bottom:9px;padding:0 12px;justify-content:flex-end}
+  .bar button{pointer-events:auto}
+  h1,.card{position:absolute;opacity:0;pointer-events:none}
+  .turn{grid-area:1/1;position:relative;z-index:3;align-self:center;align-items:center;margin:0 112px 13px calc((100vw - var(--sl) - var(--sr) - var(--w))/2 + 12px);width:calc(var(--w) - 126px);gap:10px}
+  .who{width:56px;height:52px}
+  .game[data-across="1"][data-turn="1"] .turn{translate:-6px}
+  .turn h2{font-size:28px}
+  .game[data-phase=over] .turn h2{font-size:36px}
+  .turn p{font-size:15px;line-height:1.15;margin-top:1px}
+  .flocks{grid-area:3/1;display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);column-gap:7px;padding:14px 12px 16px}      /* both rows equally wide, however long the names are */
+  .flock.dark{order:2}.flock.dark h3{margin-left:7px}
+  .flock{--p:40px;grid-column:span 2;display:grid;grid-template-columns:subgrid;align-items:center}
+  .flock h3{display:grid;justify-items:center;gap:3px;font-size:14px;line-height:1}
+  .long{display:none}.short{display:block}
+  .one{justify-self:center;padding:1px 0 2px}
+  .flock .row{border-radius:13px 15px 12px 14px;padding:0 6px 0 0}
+  .flock .row,.flock.on .row{box-shadow:0 3px 0 var(--grass-lip),0 7px 0 var(--earth-lo)}
+  .flock:not(.on) .row{box-shadow:0 3px 0 #97a552,0 7px 0 #c9a071}
+  .room,.low .room{position:absolute;right:-9px;bottom:1px;min-width:20px;height:20px;margin:0;padding:0 3px;border-radius:10px;text-align:center;font-size:16px;line-height:19px;background:var(--paper)}
+  .low .room{background:var(--coral)}
+  .room .word{display:none}
+  .stats{grid-area:3/1;contain:size;align-items:center;justify-content:space-around;padding:4px 14px 0}      /* takes the room the flocks had, whatever it says */
+  .tools,.big{grid-area:4/1;padding:0 12px 10px;gap:9px}
+  .tools{grid-template:none/1fr 1fr 1.25fr}
+  .tools :is(#fresh,#skip){grid-area:auto}.tools br{display:block}.tools.alone #fresh{grid-column:2/-1}
+  .tools button{font-size:16px}
+  .big{grid-template:minmax(0,1fr)/.65fr 1.2fr 1.35fr;contain:size}
+  .big button{min-height:0}
+  /* both sets of rows stay in place, seen or not, so nothing moves when the game ends */
+  .game:not([data-phase=over]) .done,.game[data-phase=over] .live{display:grid;visibility:hidden}
+  .game:not([data-phase=over]) .stats{display:flex}
+  .game:not([data-phase=over]) .card{display:none}
+}
+@media (orientation:portrait) and (min-width:560px) and (min-height:760px){
+  .game{--s:round(down,min((100vw - var(--sl) - var(--sr))/7.26,(100dvh - var(--st) - var(--sb) - 304px)/7.62,124px),1px);--w:min(100vw - var(--sl) - var(--sr),max(var(--s)*7.26,620px))}
+  .turn{margin:0 146px 10px calc((100vw - var(--sl) - var(--sr) - var(--w))/2 + 22px);width:calc(var(--w) - 168px);gap:16px}
+  .shore i{background-size:300px 48px}
+  .shore .sand{background:var(--sand-h) 0 0/300px 48px repeat-x,linear-gradient(180deg,transparent 47px,var(--sand) 47px)}
+  .shore .sand::after{top:52px}
+  .bar{padding:0 22px;gap:11px}
+  .bar button{width:50px;height:47px}
+  .who{width:88px;height:82px}
+  .turn h2{font-size:44px}
+  .game[data-phase=over] .turn h2{font-size:58px}
+  .turn p{font-size:17px}      /* every line in one row: a second one would stand in the wet sand */
+  .flocks{padding:26px 22px 17px;column-gap:11px}
+  .flock{--p:58px}
+  .flock h3{font-size:17px;gap:5px}.flock.dark h3{margin-left:15px}
+  .room,.low .room{right:-10px;min-width:26px;height:26px;border-radius:13px;font-size:21px;line-height:25px}
+  .stats{padding:8px 24px 0;font-size:18px}.stats b{font-size:40px}
+  .tools,.big{padding:0 22px 16px;gap:13px}
+  .tools button{font-size:19px;min-height:52px;gap:9px}
+  .tools #skip{font-size:17px}
+  .tools svg{width:22px;height:22px}
+  .big button{font-size:27px}
+}
+@media (orientation:portrait) and (max-width:430px){
+  .flocks{column-gap:5px;padding:15px 12px 17px}
+  .flock{--p:37px}
+  .flock h3{font-size:13px}.flock.dark h3{margin-left:5px}
+  .room,.low .room{right:-6px;min-width:18px;height:18px;font-size:15px;line-height:17px}
+  .tools button{font-size:15px;gap:5px}
+  .tools #skip{font-size:14px}
+  .tools svg{width:18px;height:18px}
+  .big button{padding:0 5px;white-space:nowrap}
+}
+@media (orientation:portrait) and (max-height:600px){
+  .game{--s:round(down,min((100vw - var(--sl) - var(--sr))/7.26,(100dvh - var(--st) - var(--sb) - 170px)/7.62,124px),1px)}
+  .turn .who{display:none}
+  .say{display:flex;align-items:center;gap:12px}
+  .turn h2,.game[data-phase=over] .turn h2{flex:none;font-size:27px;white-space:nowrap}
+  .turn p{font-size:14px;margin:2px 0 0}
+  .flock{--p:36px}
+  .flocks{padding:12px 12px 13px}
+  .tools,.big{padding-bottom:6px}
+  .tools button{min-height:42px}
+  .bar button{height:38px}
+  .stats{padding:2px 14px 0}.stats b{font-size:23px}
+}
+@media (orientation:portrait) and (max-height:600px) and (max-width:430px){
+  .game{--s:round(down,min((100vw - var(--sl) - var(--sr))/7.26,(100dvh - var(--st) - var(--sb) - 186px)/7.62),1px)}
+  .say{display:block}
+  .bar{margin-bottom:17px}
+  .turn h2{font-size:23px;line-height:.92}
+  .game[data-phase=over] .turn h2{font-size:29px}
+  .turn p{font-size:13px;line-height:1.1;margin:2px 0 0}
+}
+@media (max-width:640px){
+  .steps{grid-template-columns:1fr;gap:12px}
+  .steps li{grid-template-columns:132px minmax(0,1fr);align-items:center;gap:14px}
+  .scene{--s:28px;height:112px}
+  .scene>div{top:9px;margin-left:calc(var(--s)*-2 - 2px)}
+  .steps p{font-size:15.5px}
+  .tips{grid-template-columns:1fr}
+  dialog form{--x:18px;--y:18px;padding-top:24px;gap:14px}
+}
+@media (max-width:640px) and (max-height:640px),(max-width:430px) and (max-height:700px){
+  .scene{--s:20px;height:81px}
+  .scene>div{top:8px}
+  .steps{gap:10px}
+  .steps li{grid-template-columns:112px minmax(0,1fr);gap:12px}
+  .steps p{font-size:14.5px;line-height:1.24}
+  .tips{gap:6px;font-size:14px;line-height:1.22}
+  #d-help form{gap:9px}
+  dialog form{--x:18px;--y:14px;padding-top:20px;gap:11px}
+}
+@media (max-width:430px){
+  .levels .face{width:46px;height:33px}
+  .levels span{padding:6px 6px 8px 10px}
+}
+@media (max-width:640px) and (max-height:560px){
+  dialog{max-height:calc(100dvh - 14px)}
+  .levels .face{display:none}
+}
+/* a wide, low screen: the dialogs spread out sideways */
+@media (min-width:560px) and (max-height:560px){
+  dialog{width:min(640px,calc(100vw - 24px))}
+  dialog form{--x:18px;--y:14px;padding-top:20px;gap:11px}
+  dialog h2{font-size:28px}
+  #f-new{grid-template-columns:1fr 1fr;gap:11px 16px}
+  #f-new h2,#f-new .seg:nth-of-type(1),#f-new .levels,#f-new #tally,#f-new .acts{grid-column:1/-1}
+  .levels{grid-template-columns:repeat(4,1fr)}
+  .levels .face{display:block;width:47px;height:34px}
+  .levels span{padding:6px 6px 7px 10px}
+  .seg span{min-height:42px}
+  .seg .face{width:34px;height:31px}
+  legend{padding-bottom:4px;font-size:14px}
+  .game[data-new=cpu]~#d-new .seg:nth-of-type(3){grid-column:1/-1}
+  #d-help .steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+  #d-help form{padding-top:18px;gap:8px}
+  #d-help .steps li{grid-template-columns:none;gap:7px;align-items:start}
+  #d-help .steps p{font-size:14.5px;line-height:1.25}
+  .scene{--s:min(37px,calc((min(640px,100vw - 24px) - 36px - 28px)/3/4 - 4px));height:calc(var(--s)*3 + 27px)}
+  .scene>div{top:8px;margin-left:calc(var(--s)*-2 - 3px)}
+  .tips{grid-template-columns:1fr 1fr;gap:6px 16px;font-size:14px;line-height:1.25}
+}
+@media (max-height:430px){
+  .levels .face{display:none}
+}
+@media (max-height:400px){
+  dialog{max-height:calc(100dvh - 12px)}
+  dialog form{--x:16px;--y:11px;padding-top:17px;gap:8px}
+  dialog h2{font-size:24px}
+  #d-help .scene{--s:25px;height:92px}
+  .levels small,.levels em{display:none}
+  .levels span{display:flex;justify-content:center;padding:5px}
+  .levels span,.seg span{min-height:38px}
+  .acts button{min-height:41px}
+}
+/* the lowest window there is: the title shares its line with the first choice */
+@media (min-width:560px) and (max-height:345px){
+  #f-new h2{grid-column:1;align-self:center}
+  #f-new .seg:nth-of-type(1){grid-column:2}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
